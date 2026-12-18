@@ -1,0 +1,283 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.Graphics;
+using Windows.Storage.Pickers;
+using Windows.System;
+using WorkStudio.Core.Models;
+using WorkStudio.Core.Services;
+using WorkStudio.Services;
+using WorkStudio.ViewModels;
+
+namespace WorkStudio;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly FileService files = new(new MarkdownParserService());
+    private readonly MarkdownParserService parser = new();
+    private readonly WindowSettingsService settings = new();
+    private RectInt32 normalBounds;
+    private bool closing;
+    private bool confirmingClose;
+    private bool fileOperationInProgress;
+    private string? startupError;
+    public MainViewModel ViewModel { get; } = new();
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        SetLabels();
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        Title = ViewModel.WindowTitle;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "WorkStudio.ico"));
+        RestoreBounds();
+        AppWindow.Changed += AppWindow_Changed;
+        AppWindow.Closing += AppWindow_Closing;
+        Root.Loaded += Root_Loaded;
+    }
+
+    private void SetLabels()
+    {
+        NewButton.Label = Strings.Get("New");
+        OpenButton.Label = Strings.Get("Open");
+        SaveButton.Label = Strings.Get("Save");
+        SaveAsButton.Label = Strings.Get("SaveAs");
+        PreambleButton.Content = Strings.Get("Preamble");
+        IntroductionButton.Content = Strings.Get("Introduction");
+        SectionsLabel.Text = Strings.Get("Sections");
+        Editor.PlaceholderText = Strings.Get("EditorHint");
+        ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH2"));
+        ToolTipService.SetToolTip(DeleteSectionButton, Strings.Get("DeleteH2"));
+        ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH1"));
+        ToolTipService.SetToolTip(DeleteTabButton, Strings.Get("DeleteH1"));
+        AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH2"));
+        AutomationProperties.SetName(DeleteSectionButton, Strings.Get("DeleteH2"));
+        AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH1"));
+        AutomationProperties.SetName(DeleteTabButton, Strings.Get("DeleteH1"));
+    }
+
+    private void RestoreBounds()
+    {
+        try
+        {
+            var bounds = settings.Load();
+            if (bounds is { } saved)
+            {
+                var area = DisplayArea.GetFromPoint(new PointInt32(saved.X, saved.Y), DisplayAreaFallback.Nearest).WorkArea;
+                if (saved.X + saved.Width < area.X + 100 || saved.Y + saved.Height < area.Y + 100 ||
+                    saved.X > area.X + area.Width - 100 || saved.Y > area.Y + area.Height - 100)
+                    saved = new RectInt32(area.X, area.Y, Math.Min(saved.Width, area.Width), Math.Min(saved.Height, area.Height));
+                AppWindow.MoveAndResize(saved);
+            }
+            else AppWindow.Resize(new SizeInt32(1100, 750));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            startupError = ex.Message;
+        }
+        normalBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+    }
+
+    private async void Root_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (startupError is not null) await ShowErrorAsync(Strings.Get("SettingsError"), startupError);
+    }
+
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+            normalBounds = new RectInt32(sender.Position.X, sender.Position.Y, sender.Size.Width, sender.Size.Height);
+    }
+
+    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (closing) return;
+        args.Cancel = true;
+        if (confirmingClose || fileOperationInProgress) return;
+        confirmingClose = true;
+        fileOperationInProgress = true;
+        try
+        {
+            if (!await ConfirmDiscardAsync()) return;
+            try { settings.Save(normalBounds); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await ShowErrorAsync(Strings.Get("SettingsError"), ex.Message);
+                return;
+            }
+            closing = true;
+            Close();
+        }
+        finally { confirmingClose = false; fileOperationInProgress = false; }
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.WindowTitle)) Title = ViewModel.WindowTitle;
+    }
+
+    private async void New_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () =>
+    {
+        if (await ConfirmDiscardAsync()) ViewModel.Load(new DocumentModel(), null);
+    });
+
+    private async void Open_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () =>
+    {
+        if (!await ConfirmDiscardAsync()) return;
+        var picker = new FileOpenPicker();
+        picker.FileTypeFilter.Add(".md");
+        picker.FileTypeFilter.Add(".markdown");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        try
+        {
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null) ViewModel.Load(await files.OpenAsync(file.Path), file.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException or COMException)
+        {
+            await ShowErrorAsync(Strings.Get("FileError"), ex.Message);
+        }
+    });
+
+    private async void Save_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(false); });
+    private async void SaveAs_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(true); });
+    private async void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await RunFileOperationAsync(async () => { await SaveAsync(false); });
+    }
+
+    private async Task RunFileOperationAsync(Func<Task> operation)
+    {
+        if (fileOperationInProgress) return;
+        fileOperationInProgress = true;
+        try { await operation(); }
+        finally { fileOperationInProgress = false; }
+    }
+
+    private async Task<bool> SaveAsync(bool saveAs)
+    {
+        try
+        {
+            string? path = ViewModel.FilePath;
+            if (saveAs || path is null)
+            {
+                var picker = new FileSavePicker { SuggestedFileName = path is null ? "notes" : Path.GetFileNameWithoutExtension(path) };
+                picker.FileTypeChoices.Add(Strings.Get("MarkdownFiles"), [".md"]);
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return false;
+                path = file.Path;
+            }
+            string snapshot = parser.Serialize(ViewModel.Document);
+            await files.SaveAsync(path, ViewModel.Document);
+            ViewModel.Saved(path, snapshot);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException or COMException)
+        {
+            await ShowErrorAsync(Strings.Get("FileError"), ex.Message);
+            return false;
+        }
+    }
+
+    private async Task<bool> ConfirmDiscardAsync()
+    {
+        if (!ViewModel.IsDirty) return true;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            Title = Strings.Get("UnsavedTitle"),
+            Content = Strings.Get("UnsavedMessage"),
+            PrimaryButtonText = Strings.Get("Save"),
+            SecondaryButtonText = Strings.Get("Discard"),
+            CloseButtonText = Strings.Get("Cancel"),
+            DefaultButton = ContentDialogButton.Primary
+        };
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Secondary) return true;
+        if (result != ContentDialogResult.Primary) return false;
+        return await SaveAsync(false) && !ViewModel.IsDirty;
+    }
+
+    private async Task<string?> AskHeadingAsync(string title, string initial = "")
+    {
+        var input = new TextBox { Header = Strings.Get("Heading"), Text = initial, MaxLength = 200 };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot, Title = title, Content = input,
+            PrimaryButtonText = Strings.Get("Confirm"), CloseButtonText = Strings.Get("Cancel"),
+            DefaultButton = ContentDialogButton.Primary
+        };
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Text) || input.Text.Contains('\r') || input.Text.Contains('\n'))
+            {
+                input.Header = Strings.Get("InvalidHeading");
+                args.Cancel = true;
+            }
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? input.Text.Trim() : null;
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot, Title = title, Content = message,
+            PrimaryButtonText = Strings.Get("Delete"), CloseButtonText = Strings.Get("Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async Task ShowErrorAsync(string message, string details)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot, Title = Strings.Get("Error"), Content = $"{message}\n\n{details}",
+            CloseButtonText = Strings.Get("Confirm")
+        };
+        await dialog.ShowAsync();
+    }
+
+    private async void AddH1_Click(TabView sender, object args)
+    {
+        var title = await AskHeadingAsync(Strings.Get("AddH1"));
+        if (title is not null) ViewModel.AddH1(title);
+    }
+    private async void RenameH1_Click(object sender, RoutedEventArgs e)
+    {
+        var title = await AskHeadingAsync(Strings.Get("RenameH1"), ViewModel.SelectedH1?.Title ?? "");
+        if (title is not null) ViewModel.RenameH1(title);
+    }
+    private async void DeleteH1_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ConfirmDeleteAsync(Strings.Get("DeleteH1"), Strings.Get("DeleteH1Message"))) ViewModel.DeleteH1();
+    }
+    private async void AddH2_Click(object sender, RoutedEventArgs e)
+    {
+        var title = await AskHeadingAsync(Strings.Get("AddH2"));
+        if (title is not null) ViewModel.AddH2(title);
+    }
+    private async void DeleteH2_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ConfirmDeleteAsync(Strings.Get("DeleteH2"), Strings.Get("DeleteH2Message"))) ViewModel.DeleteH2();
+    }
+    private void Preamble_Click(object sender, RoutedEventArgs e) => ViewModel.ShowPreamble();
+    private void Introduction_Click(object sender, RoutedEventArgs e) => ViewModel.ShowIntroduction();
+    private void Editor_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Tab) return;
+        int start = Editor.SelectionStart;
+        Editor.SelectedText = "\t";
+        Editor.Select(start + 1, 0);
+        e.Handled = true;
+    }
+}

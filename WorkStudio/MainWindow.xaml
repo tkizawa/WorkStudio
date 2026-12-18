@@ -1,0 +1,68 @@
+<Window
+    x:Class="WorkStudio.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:WorkStudio.Core.Models">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid x:Name="Root" RowDefinitions="Auto,Auto,*">
+        <CommandBar DefaultLabelPosition="Right">
+            <AppBarButton x:Name="NewButton" Icon="NewDocument" Click="New_Click" />
+            <AppBarButton x:Name="OpenButton" Icon="OpenFile" Click="Open_Click" />
+            <AppBarButton x:Name="SaveButton" Icon="Save" Click="Save_Click">
+                <AppBarButton.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
+                </AppBarButton.KeyboardAccelerators>
+            </AppBarButton>
+            <AppBarButton x:Name="SaveAsButton" Icon="SaveAs" Click="SaveAs_Click" />
+        </CommandBar>
+        <TabView x:Name="Tabs" Grid.Row="1" TabItemsSource="{x:Bind ViewModel.Tabs}"
+                 SelectedItem="{x:Bind ViewModel.SelectedH1, Mode=TwoWay}"
+                 IsAddTabButtonVisible="True" AddTabButtonClick="AddH1_Click">
+            <TabView.TabItemTemplate>
+                <DataTemplate x:DataType="models:H1Section">
+                    <TabViewItem Header="{x:Bind Title, Mode=OneWay}" IsClosable="False" />
+                </DataTemplate>
+            </TabView.TabItemTemplate>
+        </TabView>
+        <Grid Grid.Row="2" ColumnDefinitions="240,*" ColumnSpacing="12" Padding="12,4,12,12">
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
+                <Button x:Name="PreambleButton" HorizontalAlignment="Stretch" Click="Preamble_Click" />
+                <Button x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
+                        IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
+                <TextBlock x:Name="SectionsLabel" Grid.Row="2" FontWeight="SemiBold" Margin="4,8,0,0" />
+                <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Sections}"
+                          SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:H2Section">
+                            <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="AddSectionButton" Click="AddH2_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE710;" />
+                    </Button>
+                    <Button x:Name="DeleteSectionButton" Click="DeleteH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE74D;" />
+                    </Button>
+                    <Button x:Name="RenameTabButton" Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE70F;" />
+                    </Button>
+                    <Button x:Name="DeleteTabButton" Click="DeleteH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE711;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
+                <TextBlock Text="{x:Bind ViewModel.EditorLabel, Mode=OneWay}" FontWeight="SemiBold" />
+                <TextBox x:Name="Editor" Grid.Row="1" Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Cascadia Mono, Consolas"
+                         VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         KeyDown="Editor_KeyDown" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
