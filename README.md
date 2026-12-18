@@ -8,13 +8,18 @@ Markdown の H1 をタブ、H2 をセクションとして編集する Windows �
 - .NET 10 SDK と Windows App SDK のビルド環境
 - WinUI 3 / Windows App SDK 1.8、CommunityToolkit.Mvvm 8.4
 
-実行環境のアーキテクチャを指定してビルドします。
+リポジトリのルートから起動します。実行環境のアーキテクチャが自動的に選択されます。
 
 ```powershell
-dotnet build WorkStudio\WorkStudio.csproj -c Release -p:Platform=ARM64 -p:RuntimeIdentifier=win-arm64
+dotnet run
 ```
 
-x64 環境では `ARM64`、`win-arm64` をそれぞれ `x64`、`win-x64` に変更してください。
+Release ビルドの場合：
+
+```powershell
+dotnet build WorkStudio.csproj -c Release
+```
+
 回帰テストは `dotnet run --project WorkStudio.Tests\WorkStudio.Tests.csproj` で実行します。
 
 ## 操作

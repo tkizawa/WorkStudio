@@ -8,14 +8,14 @@
     </Window.SystemBackdrop>
     <Grid x:Name="Root" RowDefinitions="Auto,Auto,*">
         <CommandBar DefaultLabelPosition="Right">
-            <AppBarButton x:Name="NewButton" Icon="NewDocument" Click="New_Click" />
+            <AppBarButton x:Name="NewButton" Icon="Page" Click="New_Click" />
             <AppBarButton x:Name="OpenButton" Icon="OpenFile" Click="Open_Click" />
             <AppBarButton x:Name="SaveButton" Icon="Save" Click="Save_Click">
                 <AppBarButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
-            <AppBarButton x:Name="SaveAsButton" Icon="SaveAs" Click="SaveAs_Click" />
+            <AppBarButton x:Name="SaveAsButton" Icon="Save" Click="SaveAs_Click" />
         </CommandBar>
         <TabView x:Name="Tabs" Grid.Row="1" TabItemsSource="{x:Bind ViewModel.Tabs}"
                  SelectedItem="{x:Bind ViewModel.SelectedH1, Mode=TwoWay}"

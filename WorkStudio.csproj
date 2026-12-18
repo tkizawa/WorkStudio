@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>WorkStudio</RootNamespace>
+    <ApplicationManifest>WorkStudio\app.manifest</ApplicationManifest>
+    <ApplicationIcon>WorkStudio\Assets\WorkStudio.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <Platform Condition="('$(Platform)' == '' or '$(Platform)' == 'AnyCPU') and '$(RuntimeIdentifier)' == 'win-arm64'">ARM64</Platform>
+    <Platform Condition="('$(Platform)' == '' or '$(Platform)' == 'AnyCPU') and '$(RuntimeIdentifier)' == 'win-x64'">x64</Platform>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">$(PROCESSOR_ARCHITEW6432)</Platform>
+    <Platform Condition="'$(Platform)' == ''">$(PROCESSOR_ARCHITECTURE)</Platform>
+    <Platform Condition="'$(Platform)' == 'AMD64'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <DefaultItemExcludes>$(DefaultItemExcludes);WorkStudio\bin\**;WorkStudio\obj\**</DefaultItemExcludes>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0.2</Version>
+    <AssemblyVersion>1.0.0.2</AssemblyVersion>
+    <FileVersion>1.0.0.2</FileVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <ProjectReference Include="WorkStudio.Core\WorkStudio.Core.csproj" />
+    <Compile Include="WorkStudio\**\*.cs" Exclude="WorkStudio\bin\**;WorkStudio\obj\**" />
+    <ApplicationDefinition Include="WorkStudio\App.xaml" />
+    <Page Include="WorkStudio\MainWindow.xaml" />
+    <Content Include="WorkStudio\Assets\WorkStudio.ico" Link="Assets\WorkStudio.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

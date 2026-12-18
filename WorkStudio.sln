@@ -5,7 +5,7 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkStudio.Core", "WorkStudio.Core\WorkStudio.Core.csproj", "{CB0727A6-EC91-4854-8B53-435F228B7269}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkStudio", "WorkStudio\WorkStudio.csproj", "{6D7A14EF-F84C-4EF8-9D9D-684A2126F545}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkStudio", "WorkStudio.csproj", "{6D7A14EF-F84C-4EF8-9D9D-684A2126F545}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkStudio.Tests", "WorkStudio.Tests\WorkStudio.Tests.csproj", "{B4C8603B-A10F-4F45-8611-39F4636ED2C6}"
 EndProject
