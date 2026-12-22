@@ -18,10 +18,10 @@
             <AppBarButton x:Name="SaveAsButton" Icon="Save" Click="SaveAs_Click" />
         </CommandBar>
         <TabView x:Name="Tabs" Grid.Row="1" TabItemsSource="{x:Bind ViewModel.Tabs}"
-                 SelectedItem="{x:Bind ViewModel.SelectedH1, Mode=TwoWay}"
-                 IsAddTabButtonVisible="True" AddTabButtonClick="AddH1_Click">
+                 SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}"
+                 IsAddTabButtonVisible="True" AddTabButtonClick="AddH2_TabClick">
             <TabView.TabItemTemplate>
-                <DataTemplate x:DataType="models:H1Section">
+                <DataTemplate x:DataType="models:H2Section">
                     <TabViewItem Header="{x:Bind Title, Mode=OneWay}" IsClosable="False" />
                 </DataTemplate>
             </TabView.TabItemTemplate>
@@ -32,25 +32,26 @@
                 <Button x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
                         IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
                 <TextBlock x:Name="SectionsLabel" Grid.Row="2" FontWeight="SemiBold" Margin="4,8,0,0" />
-                <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Sections}"
-                          SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}">
+                <ListView Grid.Row="3"
+                          ItemsSource="{x:Bind ViewModel.H3Sections}"
+                          SelectedItem="{x:Bind ViewModel.SelectedH3, Mode=TwoWay}">
                     <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="models:H2Section">
+                        <DataTemplate x:DataType="models:H3Section">
                             <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
                 <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="AddSectionButton" Click="AddH2_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                    <Button x:Name="AddSectionButton" Click="AddH2_Click">
                         <FontIcon Glyph="&#xE710;" />
                     </Button>
                     <Button x:Name="DeleteSectionButton" Click="DeleteH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
                         <FontIcon Glyph="&#xE74D;" />
                     </Button>
-                    <Button x:Name="RenameTabButton" Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                    <Button x:Name="RenameTabButton" Click="RenameH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
                         <FontIcon Glyph="&#xE70F;" />
                     </Button>
-                    <Button x:Name="DeleteTabButton" Click="DeleteH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                    <Button x:Name="RenameFileButton" Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
                         <FontIcon Glyph="&#xE711;" />
                     </Button>
                 </StackPanel>

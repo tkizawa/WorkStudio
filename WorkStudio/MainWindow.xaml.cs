@@ -50,16 +50,16 @@ public sealed partial class MainWindow : Window
         SaveAsButton.Label = Strings.Get("SaveAs");
         PreambleButton.Content = Strings.Get("Preamble");
         IntroductionButton.Content = Strings.Get("Introduction");
-        SectionsLabel.Text = Strings.Get("Sections");
+        SectionsLabel.Text = Strings.Get("H3Sections");
         Editor.PlaceholderText = Strings.Get("EditorHint");
         ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH2"));
         ToolTipService.SetToolTip(DeleteSectionButton, Strings.Get("DeleteH2"));
-        ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH1"));
-        ToolTipService.SetToolTip(DeleteTabButton, Strings.Get("DeleteH1"));
+        ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH2"));
+        ToolTipService.SetToolTip(RenameFileButton, Strings.Get("RenameH1"));
         AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH2"));
         AutomationProperties.SetName(DeleteSectionButton, Strings.Get("DeleteH2"));
-        AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH1"));
-        AutomationProperties.SetName(DeleteTabButton, Strings.Get("DeleteH1"));
+        AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH2"));
+        AutomationProperties.SetName(RenameFileButton, Strings.Get("RenameH1"));
     }
 
     private void RestoreBounds()
@@ -247,24 +247,28 @@ public sealed partial class MainWindow : Window
         await dialog.ShowAsync();
     }
 
-    private async void AddH1_Click(TabView sender, object args)
+    private async void AddH2_TabClick(TabView sender, object args)
     {
-        var title = await AskHeadingAsync(Strings.Get("AddH1"));
-        if (title is not null) ViewModel.AddH1(title);
-    }
-    private async void RenameH1_Click(object sender, RoutedEventArgs e)
-    {
-        var title = await AskHeadingAsync(Strings.Get("RenameH1"), ViewModel.SelectedH1?.Title ?? "");
-        if (title is not null) ViewModel.RenameH1(title);
-    }
-    private async void DeleteH1_Click(object sender, RoutedEventArgs e)
-    {
-        if (await ConfirmDeleteAsync(Strings.Get("DeleteH1"), Strings.Get("DeleteH1Message"))) ViewModel.DeleteH1();
+        await AddH2Async();
     }
     private async void AddH2_Click(object sender, RoutedEventArgs e)
     {
+        await AddH2Async();
+    }
+    private async Task AddH2Async()
+    {
         var title = await AskHeadingAsync(Strings.Get("AddH2"));
         if (title is not null) ViewModel.AddH2(title);
+    }
+    private async void RenameH2_Click(object sender, RoutedEventArgs e)
+    {
+        var title = await AskHeadingAsync(Strings.Get("RenameH2"), ViewModel.SelectedH2?.Title ?? "");
+        if (title is not null) ViewModel.RenameH2(title);
+    }
+    private async void RenameH1_Click(object sender, RoutedEventArgs e)
+    {
+        var title = await AskHeadingAsync(Strings.Get("RenameH1"), ViewModel.Title);
+        if (title is not null) ViewModel.RenameH1(title);
     }
     private async void DeleteH2_Click(object sender, RoutedEventArgs e)
     {

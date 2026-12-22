@@ -15,8 +15,10 @@ public sealed partial class MarkdownParserService
         };
         var preamble = new StringBuilder();
         var body = preamble;
-        H1Section? h1 = null;
         H2Section? h2 = null;
+        H3Section? h3 = null;
+        bool h1Seen = false;
+        bool h1Exists = ContainsH1(text);
         char fenceCharacter = '\0';
         int fenceLength = 0;
         bool firstLine = true;
@@ -24,8 +26,9 @@ public sealed partial class MarkdownParserService
 
         void Flush()
         {
-            if (h2 is not null) h2.Body = body.ToString();
-            else if (h1 is not null) h1.Introduction = body.ToString();
+            if (h3 is not null) h3.Body = body.ToString();
+            else if (h2 is not null) h2.Introduction = body.ToString();
+            else if (h1Seen) document.Introduction = body.ToString();
             else document.Preamble = body.ToString();
             body = new StringBuilder();
         }
@@ -69,20 +72,48 @@ public sealed partial class MarkdownParserService
             }
 
             var heading = fenceCharacter == '\0' ? HeadingRegex().Match(content) : Match.Empty;
-            if (heading.Success && (heading.Groups[1].Length == 1 || h1 is not null))
+            if (heading.Success)
             {
-                Flush();
                 string title = heading.Groups[2].Value.Trim();
                 if (heading.Groups[1].Length == 1)
                 {
-                    h1 = new H1Section { Title = title, Header = line };
+                    if (!h1Seen)
+                    {
+                        Flush();
+                        document.Title = title;
+                        document.TitleHeader = line;
+                        h1Seen = true;
+                    }
+                    else
+                    {
+                        body.Append(line);
+                        continue;
+                    }
                     h2 = null;
-                    document.Sections.Add(h1);
+                    h3 = null;
+                }
+                else if (h1Seen || !h1Exists)
+                {
+                    Flush();
+                    if (heading.Groups[1].Length == 2)
+                    {
+                        h2 = new H2Section { Title = title, Header = line };
+                        h3 = null;
+                        document.Sections.Add(h2);
+                    }
+                    else if (h2 is not null)
+                    {
+                        h3 = new H3Section { Title = title, Header = line };
+                        h2.Sections.Add(h3);
+                    }
+                    else
+                    {
+                        body.Append(line);
+                    }
                 }
                 else
                 {
-                    h2 = new H2Section { Title = title, Header = line };
-                    h1!.Sections.Add(h2);
+                    body.Append(line);
                 }
             }
             else
@@ -97,14 +128,19 @@ public sealed partial class MarkdownParserService
     public string Serialize(DocumentModel document)
     {
         var result = new StringBuilder(document.Preamble);
-        foreach (var h1 in document.Sections)
+        if (document.TitleHeader.Length > 0)
         {
-            AppendHeader(result, h1.Header, document.NewLine);
-            AppendContent(result, h1.Introduction, document.NewLine);
-            foreach (var h2 in h1.Sections)
+            AppendHeader(result, document.TitleHeader, document.NewLine);
+            AppendContent(result, document.Introduction, document.NewLine);
+        }
+        foreach (var h2 in document.Sections)
+        {
+            AppendHeader(result, h2.Header, document.NewLine);
+            AppendContent(result, h2.Introduction, document.NewLine);
+            foreach (var h3 in h2.Sections)
             {
-                AppendHeader(result, h2.Header, document.NewLine);
-                AppendContent(result, h2.Body, document.NewLine);
+                AppendHeader(result, h3.Header, document.NewLine);
+                AppendContent(result, h3.Body, document.NewLine);
             }
         }
         return result.ToString();
@@ -137,9 +173,52 @@ public sealed partial class MarkdownParserService
         if (start < text.Length) yield return text[start..];
     }
 
+    private static bool ContainsH1(string text)
+    {
+        char fenceCharacter = '\0';
+        int fenceLength = 0;
+        bool frontMatter = false;
+        bool firstLine = true;
+        foreach (var line in Lines(text))
+        {
+            string content = line.TrimEnd('\r', '\n');
+            if (firstLine)
+            {
+                frontMatter = content == "---";
+                firstLine = false;
+                if (frontMatter) continue;
+            }
+            if (frontMatter)
+            {
+                if (content is "---" or "...") frontMatter = false;
+                continue;
+            }
+            var fence = FenceRegex().Match(content);
+            if (fence.Success)
+            {
+                string marker = fence.Groups[1].Value;
+                string rest = fence.Groups[2].Value;
+                if (fenceCharacter == '\0' && (marker[0] != '`' || !rest.Contains('`')))
+                {
+                    fenceCharacter = marker[0];
+                    fenceLength = marker.Length;
+                }
+                else if (fenceCharacter == marker[0] && marker.Length >= fenceLength &&
+                         string.IsNullOrWhiteSpace(rest))
+                {
+                    fenceCharacter = '\0';
+                }
+                continue;
+            }
+            var heading = fenceCharacter == '\0' ? HeadingRegex().Match(content) : Match.Empty;
+            if (heading.Success && heading.Groups[1].Length == 1) return true;
+        }
+        return false;
+    }
+
     [GeneratedRegex(@"^ {0,3}(`{3,}|~{3,})(.*)$")]
     private static partial Regex FenceRegex();
 
-    [GeneratedRegex(@"^ {0,3}(#{1,2})[ \t]+(.*)$")]
+    [GeneratedRegex(@"^ {0,3}(#{1,3})(?!#)[ \t]*(.*)$")]
     private static partial Regex HeadingRegex();
 }
