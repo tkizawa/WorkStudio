@@ -23,12 +23,20 @@ internal sealed class WindowSettingsService
         return new RectInt32(settings.X, settings.Y, settings.Width, settings.Height);
     }
 
-    public void Save(RectInt32 bounds)
+    public string? LoadLastOpenedPath()
+    {
+        if (!File.Exists(path)) return null;
+        var settings = JsonSerializer.Deserialize<WindowSettings>(File.ReadAllText(path), Options)
+            ?? throw new InvalidDataException("Invalid window settings.");
+        return settings.LastOpenedPath;
+    }
+
+    public void Save(RectInt32 bounds, string? lastOpenedPath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(
-            new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height), Options));
+            new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, lastOpenedPath), Options));
     }
 
-    private sealed record WindowSettings(int X, int Y, int Width, int Height);
+    private sealed record WindowSettings(int X, int Y, int Width, int Height, string? LastOpenedPath = null);
 }

@@ -19,6 +19,8 @@ namespace WorkStudio;
 
 public sealed partial class MainWindow : Window
 {
+    private enum CloseChoice { Cancel, Overwrite, SaveAs, Discard }
+
     private readonly FileService files = new(new MarkdownParserService());
     private readonly MarkdownParserService parser = new();
     private readonly WindowSettingsService settings = new();
@@ -27,6 +29,7 @@ public sealed partial class MainWindow : Window
     private bool confirmingClose;
     private bool fileOperationInProgress;
     private string? startupError;
+    private string? startupFilePath;
     public MainViewModel ViewModel { get; } = new();
 
     public MainWindow()
@@ -44,6 +47,7 @@ public sealed partial class MainWindow : Window
 
     private void SetLabels()
     {
+        H1TitleEditor.Header = Strings.Get("H1");
         NewButton.Label = Strings.Get("New");
         OpenButton.Label = Strings.Get("Open");
         SaveButton.Label = Strings.Get("Save");
@@ -53,13 +57,13 @@ public sealed partial class MainWindow : Window
         SectionsLabel.Text = Strings.Get("H3Sections");
         Editor.PlaceholderText = Strings.Get("EditorHint");
         ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH2"));
-        ToolTipService.SetToolTip(DeleteSectionButton, Strings.Get("DeleteH2"));
         ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH2"));
         ToolTipService.SetToolTip(RenameFileButton, Strings.Get("RenameH1"));
+        ToolTipService.SetToolTip(RenameSubcategoryButton, Strings.Get("RenameH3"));
         AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH2"));
-        AutomationProperties.SetName(DeleteSectionButton, Strings.Get("DeleteH2"));
         AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH2"));
         AutomationProperties.SetName(RenameFileButton, Strings.Get("RenameH1"));
+        AutomationProperties.SetName(RenameSubcategoryButton, Strings.Get("RenameH3"));
     }
 
     private void RestoreBounds()
@@ -67,6 +71,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var bounds = settings.Load();
+            startupFilePath = settings.LoadLastOpenedPath();
             if (bounds is { } saved)
             {
                 var area = DisplayArea.GetFromPoint(new PointInt32(saved.X, saved.Y), DisplayAreaFallback.Nearest).WorkArea;
@@ -84,9 +89,36 @@ public sealed partial class MainWindow : Window
         normalBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
     }
 
+    private void SaveWindowSettings(bool clearLastOpenedFile = false)
+    {
+        try
+        {
+            settings.Save(normalBounds, clearLastOpenedFile ? null : ViewModel.FilePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _ = ShowErrorAsync(Strings.Get("SettingsError"), ex.Message);
+        }
+    }
+
     private async void Root_Loaded(object sender, RoutedEventArgs e)
     {
         if (startupError is not null) await ShowErrorAsync(Strings.Get("SettingsError"), startupError);
+        else if (startupFilePath is { } path)
+        {
+            try
+            {
+                if (!File.Exists(path)) throw new FileNotFoundException(path);
+                ViewModel.Load(await files.OpenAsync(path), path);
+                SaveWindowSettings();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException or COMException)
+            {
+                await ShowErrorAsync(Strings.Get("FileError"), ex.Message);
+                SaveWindowSettings(clearLastOpenedFile: true);
+            }
+        }
+        startupFilePath = null;
     }
 
     private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
@@ -104,8 +136,8 @@ public sealed partial class MainWindow : Window
         fileOperationInProgress = true;
         try
         {
-            if (!await ConfirmDiscardAsync()) return;
-            try { settings.Save(normalBounds); }
+            if (!await ConfirmCloseAsync()) return;
+            try { settings.Save(normalBounds, ViewModel.FilePath); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 await ShowErrorAsync(Strings.Get("SettingsError"), ex.Message);
@@ -124,7 +156,11 @@ public sealed partial class MainWindow : Window
 
     private async void New_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () =>
     {
-        if (await ConfirmDiscardAsync()) ViewModel.Load(new DocumentModel(), null);
+        if (await ConfirmDiscardAsync())
+        {
+            ViewModel.Load(new DocumentModel(), null);
+            SaveWindowSettings(clearLastOpenedFile: true);
+        }
     });
 
     private async void Open_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () =>
@@ -137,7 +173,11 @@ public sealed partial class MainWindow : Window
         try
         {
             var file = await picker.PickSingleFileAsync();
-            if (file is not null) ViewModel.Load(await files.OpenAsync(file.Path), file.Path);
+            if (file is not null)
+            {
+                ViewModel.Load(await files.OpenAsync(file.Path), file.Path);
+                SaveWindowSettings();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException or COMException)
         {
@@ -178,6 +218,7 @@ public sealed partial class MainWindow : Window
             string snapshot = parser.Serialize(ViewModel.Document);
             await files.SaveAsync(path, ViewModel.Document);
             ViewModel.Saved(path, snapshot);
+            SaveWindowSettings();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException or COMException)
@@ -206,6 +247,47 @@ public sealed partial class MainWindow : Window
         return await SaveAsync(false) && !ViewModel.IsDirty;
     }
 
+    private async Task<bool> ConfirmCloseAsync()
+    {
+        if (!ViewModel.IsDirty) return true;
+
+        var choice = CloseChoice.Cancel;
+        var overwrite = new Button
+        {
+            Content = Strings.Get("OverwriteSave"),
+            IsEnabled = ViewModel.FilePath is not null,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var saveAs = new Button { Content = Strings.Get("SaveAs"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var discard = new Button { Content = Strings.Get("Discard"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new TextBlock { Text = Strings.Get("UnsavedMessage"), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(overwrite);
+        content.Children.Add(saveAs);
+        content.Children.Add(discard);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            Title = Strings.Get("UnsavedTitle"),
+            Content = content,
+            CloseButtonText = Strings.Get("Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        overwrite.Click += (_, _) => { choice = CloseChoice.Overwrite; dialog.Hide(); };
+        saveAs.Click += (_, _) => { choice = CloseChoice.SaveAs; dialog.Hide(); };
+        discard.Click += (_, _) => { choice = CloseChoice.Discard; dialog.Hide(); };
+
+        await dialog.ShowAsync();
+        return choice switch
+        {
+            CloseChoice.Overwrite => await SaveAsync(false) && !ViewModel.IsDirty,
+            CloseChoice.SaveAs => await SaveAsync(true) && !ViewModel.IsDirty,
+            CloseChoice.Discard => true,
+            _ => false
+        };
+    }
+
     private async Task<string?> AskHeadingAsync(string title, string initial = "")
     {
         var input = new TextBox { Header = Strings.Get("Heading"), Text = initial, MaxLength = 200 };
@@ -224,17 +306,6 @@ public sealed partial class MainWindow : Window
             }
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? input.Text.Trim() : null;
-    }
-
-    private async Task<bool> ConfirmDeleteAsync(string title, string message)
-    {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = Root.XamlRoot, Title = title, Content = message,
-            PrimaryButtonText = Strings.Get("Delete"), CloseButtonText = Strings.Get("Cancel"),
-            DefaultButton = ContentDialogButton.Close
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private async Task ShowErrorAsync(string message, string details)
@@ -265,14 +336,15 @@ public sealed partial class MainWindow : Window
         var title = await AskHeadingAsync(Strings.Get("RenameH2"), ViewModel.SelectedH2?.Title ?? "");
         if (title is not null) ViewModel.RenameH2(title);
     }
+    private async void RenameH3_Click(object sender, RoutedEventArgs e)
+    {
+        var title = await AskHeadingAsync(Strings.Get("RenameH3"), ViewModel.SelectedH3?.Title ?? "");
+        if (title is not null) ViewModel.RenameH3(title);
+    }
     private async void RenameH1_Click(object sender, RoutedEventArgs e)
     {
         var title = await AskHeadingAsync(Strings.Get("RenameH1"), ViewModel.Title);
         if (title is not null) ViewModel.RenameH1(title);
-    }
-    private async void DeleteH2_Click(object sender, RoutedEventArgs e)
-    {
-        if (await ConfirmDeleteAsync(Strings.Get("DeleteH2"), Strings.Get("DeleteH2Message"))) ViewModel.DeleteH2();
     }
     private void Preamble_Click(object sender, RoutedEventArgs e) => ViewModel.ShowPreamble();
     private void Introduction_Click(object sender, RoutedEventArgs e) => ViewModel.ShowIntroduction();

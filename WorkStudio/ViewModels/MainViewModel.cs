@@ -21,6 +21,17 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<H3Section> H3Sections { get; } = [];
     public DocumentModel Document => document;
     public string Title => document.Title;
+    public string H1Title
+    {
+        get => document.Title;
+        set
+        {
+            string title = value.Trim();
+            if (title.Length == 0 || title.Contains('\r') || title.Contains('\n') || title == document.Title) return;
+            if (document.TitleHeader.Length == 0) AddH1(title);
+            else RenameH1(title);
+        }
+    }
     public string? FilePath => filePath;
     public bool IsDirty => parser.Serialize(document) != savedText;
     public bool HasH1 => !string.IsNullOrEmpty(document.Title);
@@ -42,10 +53,10 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!SetProperty(ref selectedH2, value)) return;
             H3Sections.Clear();
+            SelectedH3 = null;
             if (value is not null)
             {
                 foreach (var h3 in value.Sections) H3Sections.Add(h3);
-                SelectedH3 = null;
                 editorPart = EditorPart.Section;
             }
             NotifyEditor();
@@ -109,6 +120,7 @@ public sealed class MainViewModel : ObservableObject
 
     public void Load(DocumentModel value, string? path)
     {
+        SelectedH3 = null;
         selectedH2 = null;
         document = value;
         filePath = path;
@@ -117,6 +129,8 @@ public sealed class MainViewModel : ObservableObject
         foreach (var section in value.Sections) Tabs.Add(section);
         SelectedH2 = Tabs.FirstOrDefault();
         if (SelectedH2 is null) ShowIntroduction();
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(H1Title));
         OnPropertyChanged(nameof(SelectedH2));
         OnPropertyChanged(nameof(HasH1));
         OnPropertyChanged(nameof(HasH2));
@@ -138,6 +152,9 @@ public sealed class MainViewModel : ObservableObject
         document.TitleHeader = document.TitleHeader.Length == 0
             ? $"# {title}{document.NewLine}"
             : $"# {title}{document.NewLine}";
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(H1Title));
+        OnPropertyChanged(nameof(HasH1));
         NotifyDirty();
     }
 
@@ -145,6 +162,9 @@ public sealed class MainViewModel : ObservableObject
     {
         document.Title = title;
         document.TitleHeader = $"# {title}{document.NewLine}";
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(H1Title));
+        OnPropertyChanged(nameof(HasH1));
         NotifyDirty();
     }
 
@@ -173,6 +193,16 @@ public sealed class MainViewModel : ObservableObject
         if (SelectedH2 is null || SelectedH2.Title == title) return;
         SelectedH2.Title = title;
         SelectedH2.Header = $"## {title}{document.NewLine}";
+        OnPropertyChanged(nameof(EditorLabel));
+        NotifyDirty();
+    }
+
+    public void RenameH3(string title)
+    {
+        if (SelectedH3 is null || SelectedH3.Title == title) return;
+        SelectedH3.Title = title;
+        SelectedH3.Header = $"### {title}{document.NewLine}";
+        OnPropertyChanged(nameof(EditorLabel));
         NotifyDirty();
     }
 

@@ -27,12 +27,21 @@
             </TabView.TabItemTemplate>
         </TabView>
         <Grid Grid.Row="2" ColumnDefinitions="240,*" ColumnSpacing="12" Padding="12,4,12,12">
-            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
-                <Button x:Name="PreambleButton" HorizontalAlignment="Stretch" Click="Preamble_Click" />
-                <Button x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="H1TitleEditor"
+                             Text="{x:Bind ViewModel.H1Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             MaxLength="200" />
+                    <Button x:Name="RenameFileButton" Grid.Column="1" VerticalAlignment="Bottom"
+                            Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE70F;" />
+                    </Button>
+                </Grid>
+                <Button x:Name="PreambleButton" Grid.Row="1" HorizontalAlignment="Stretch" Click="Preamble_Click" />
+                <Button x:Name="IntroductionButton" Grid.Row="2" HorizontalAlignment="Stretch"
                         IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
-                <TextBlock x:Name="SectionsLabel" Grid.Row="2" FontWeight="SemiBold" Margin="4,8,0,0" />
-                <ListView Grid.Row="3"
+                <TextBlock x:Name="SectionsLabel" Grid.Row="3" FontWeight="SemiBold" Margin="4,8,0,0" />
+                <ListView Grid.Row="4"
                           ItemsSource="{x:Bind ViewModel.H3Sections}"
                           SelectedItem="{x:Bind ViewModel.SelectedH3, Mode=TwoWay}">
                     <ListView.ItemTemplate>
@@ -41,18 +50,15 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
+                <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="AddSectionButton" Click="AddH2_Click">
                         <FontIcon Glyph="&#xE710;" />
-                    </Button>
-                    <Button x:Name="DeleteSectionButton" Click="DeleteH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE74D;" />
                     </Button>
                     <Button x:Name="RenameTabButton" Click="RenameH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
                         <FontIcon Glyph="&#xE70F;" />
                     </Button>
-                    <Button x:Name="RenameFileButton" Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE711;" />
+                    <Button x:Name="RenameSubcategoryButton" Click="RenameH3_Click" IsEnabled="{x:Bind ViewModel.HasH3, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE70F;" />
                     </Button>
                 </StackPanel>
             </Grid>

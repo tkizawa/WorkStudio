@@ -20,7 +20,7 @@ public sealed class FileService(MarkdownParserService parser)
 
     public async Task SaveAsync(string path, DocumentModel document)
     {
-        byte[] content = StrictUtf8.GetBytes(parser.Serialize(document));
+        byte[] content = StrictUtf8.GetBytes(parser.FormatForSave(document));
         string fullPath = Path.GetFullPath(path);
         string temporaryPath = Path.Combine(Path.GetDirectoryName(fullPath)!,
             $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");

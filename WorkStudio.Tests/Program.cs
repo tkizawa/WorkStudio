@@ -27,6 +27,29 @@ Check(parser.Serialize(unterminatedH2) == "# heading\n## section\nbody", "conten
 foreach (string text in new[] { "", "# A", "# A\n## B", "plain", "```\n# no\n```\n# yes\n", "# A\r## B\rbody" })
     Check(parser.Serialize(parser.Parse(text)) == text, $"round trip: {text}");
 
+foreach (var (input, expected) in new[]
+{
+    ("# A\n## B\n### C\nbody", "# A\n\n## B\n\n### C\n\nbody"),
+    ("# A\n\n\nbody\n#### D\nbody", "# A\n\nbody\n#### D\nbody"),
+    ("# A\r\nbody\r## B\rtext", "# A\r\n\r\nbody\r\r## B\r\rtext"),
+    ("text\n## B\nbody\n### C\nend", "text\n\n## B\n\nbody\n\n### C\n\nend"),
+    ("text\r## B\nbody", "text\r\r## B\n\nbody"),
+    ("text\n## B\rbody", "text\n\n## B\r\rbody"),
+    ("text\n \n\n## B\nbody", "text\n \n\n## B\n\nbody"),
+    ("## B\nbody", "\n## B\n\nbody"),
+    ("text\n#### D\nbody", "text\n#### D\nbody"),
+    ("```\n## code\n### code\n```\n## heading\n", "```\n## code\n### code\n```\n\n## heading\n\n"),
+    ("# A", $"# A{Environment.NewLine}{Environment.NewLine}"),
+    ("# A\n", "# A\n\n"),
+    ("---\n# yaml\n---\n# title\n```\n## code\n```\n", "---\n# yaml\n---\n# title\n\n```\n## code\n```\n"),
+    ("~~~\n# code\n~~~\n# A\n \n\nbody", "~~~\n# code\n~~~\n# A\n \nbody")
+})
+{
+    string formatted = parser.FormatForSave(parser.Parse(input));
+    Check(formatted == expected, $"heading spacing: {input}");
+    Check(parser.FormatForSave(parser.Parse(formatted)) == formatted, "heading spacing is idempotent");
+}
+
 var compactHeadings = parser.Parse("#タイトル\n本文\n##タブ1\n内容\n## タブ2\n内容2");
 Check(compactHeadings.Title == "タイトル", "compact H1 heading");
 Check(compactHeadings.Sections.Count == 2 &&
@@ -49,6 +72,31 @@ Check(h3Document.Sections[0].Sections.Count == 1 &&
 Check(parser.Serialize(h3Document) == "# Title\n## Tab\nH2 intro\n### Item\nH3 body\n## Tab2\nText",
       "H3 serialization");
 
+var renameVm = new MainViewModel();
+renameVm.Load(h3Document, null);
+int labelChanges = 0;
+renameVm.PropertyChanged += (_, e) =>
+{
+    if (e.PropertyName == nameof(MainViewModel.EditorLabel)) labelChanges++;
+};
+renameVm.RenameH2("Tab");
+Check(!renameVm.IsDirty, "renaming a category to the same name preserves the document");
+renameVm.RenameH2("Category");
+Check(renameVm.IsDirty && renameVm.EditorLabel == "Category" && labelChanges > 0,
+      "category rename updates the editor label");
+renameVm.SelectedH3 = h3Document.Sections[0].Sections[0];
+labelChanges = 0;
+renameVm.RenameH3("Subcategory");
+Check(renameVm.EditorLabel == "Subcategory" && labelChanges > 0 &&
+      parser.Serialize(h3Document) == "# Title\n## Category\nH2 intro\n### Subcategory\nH3 body\n## Tab2\nText",
+      "subcategory rename updates the label and preserves document content");
+renameVm.SelectedH2 = null;
+Check(!renameVm.HasH3, "deselecting the category clears the subcategory selection");
+renameVm.SelectedH2 = h3Document.Sections[0];
+renameVm.SelectedH3 = h3Document.Sections[0].Sections[0];
+renameVm.Load(parser.Parse("# Other\n"), null);
+Check(!renameVm.HasH3, "loading a document without categories clears the subcategory selection");
+
 var vm = new MainViewModel();
 vm.Load(document, null);
 vm.EditorText = vm.EditorText.Replace("\r\n", "\n");
@@ -67,6 +115,30 @@ Check(parser.Serialize(document).Contains("## Child\r\n"), "adding sections");
 vm.DeleteH2();
 Check(document.Sections.Count == 2, "deleting sections");
 
+vm.H1Title = "Edited title";
+Check(document.Title == "Edited title" &&
+      document.TitleHeader == "# Edited title\r\n",
+      "editing H1 title directly");
+
+var noH1 = parser.Parse("前置き\n## Tab\nbody");
+vm.Load(noH1, null);
+vm.H1Title = "Added title";
+Check(noH1.Title == "Added title" &&
+      noH1.TitleHeader == $"# Added title{noH1.NewLine}",
+      "adding H1 directly");
+
+var titleVm = new MainViewModel();
+var displayedTitles = new List<string>();
+titleVm.PropertyChanged += (_, e) =>
+{
+    if (e.PropertyName == nameof(MainViewModel.H1Title)) displayedTitles.Add(titleVm.H1Title);
+};
+titleVm.Load(parser.Parse("# First\n"), "first.md");
+titleVm.Load(parser.Parse("# Second\n"), "second.md");
+titleVm.Load(parser.Parse("No heading\n"), null);
+Check(displayedTitles.SequenceEqual(new[] { "First", "Second", "" }) && !titleVm.IsDirty,
+      "loading documents updates and clears the displayed H1 without edits");
+
 var files = new FileService(parser);
 string directory = Path.Combine(Path.GetTempPath(), $"WorkStudio-tests-{Guid.NewGuid():N}");
 Directory.CreateDirectory(directory);
@@ -77,7 +149,11 @@ try
     await File.WriteAllBytesAsync(path, bytes);
     var loaded = await files.OpenAsync(path);
     await files.SaveAsync(path, loaded);
-    Check((await File.ReadAllBytesAsync(path)).SequenceEqual(bytes), "UTF-8 BOM and byte round trip");
+    string expectedSaved = "---\r\ntitle: メモ\r\n---\n\n## before H1\n\n# First\r\n\r\nintro  \n\n## One\r\n\r\nbody\n" +
+        "````csharp\n# not a heading\n```\n## still code\n````\n~~~\n# also code\n~~~\n" +
+        "\n### nested\n\n## Two\n\nlast\n# Second\r\n\r\n";
+    byte[] expectedBytes = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(expectedSaved)];
+    Check((await File.ReadAllBytesAsync(path)).SequenceEqual(expectedBytes), "save formats headings and preserves UTF-8 BOM");
     await File.WriteAllBytesAsync(path, [0xff]);
     try { await files.OpenAsync(path); throw new Exception("Invalid UTF-8 was accepted."); }
     catch (DecoderFallbackException) { }

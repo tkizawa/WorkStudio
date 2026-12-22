@@ -19,10 +19,6 @@ public sealed partial class MarkdownParserService
         H3Section? h3 = null;
         bool h1Seen = false;
         bool h1Exists = ContainsH1(text);
-        char fenceCharacter = '\0';
-        int fenceLength = 0;
-        bool firstLine = true;
-        bool frontMatter = false;
 
         void Flush()
         {
@@ -33,45 +29,8 @@ public sealed partial class MarkdownParserService
             body = new StringBuilder();
         }
 
-        foreach (var line in Lines(text))
+        foreach (var (line, heading) in HeadingLines(text))
         {
-            string content = line.TrimEnd('\r', '\n');
-            if (firstLine)
-            {
-                frontMatter = content == "---";
-                firstLine = false;
-                if (frontMatter)
-                {
-                    body.Append(line);
-                    continue;
-                }
-            }
-            if (frontMatter)
-            {
-                body.Append(line);
-                if (content is "---" or "...") frontMatter = false;
-                continue;
-            }
-            var fence = FenceRegex().Match(content);
-            if (fence.Success)
-            {
-                string marker = fence.Groups[1].Value;
-                string rest = fence.Groups[2].Value;
-                if (fenceCharacter == '\0' && (marker[0] != '`' || !rest.Contains('`')))
-                {
-                    fenceCharacter = marker[0];
-                    fenceLength = marker.Length;
-                }
-                else if (fenceCharacter == marker[0] && marker.Length >= fenceLength &&
-                         string.IsNullOrWhiteSpace(rest))
-                {
-                    fenceCharacter = '\0';
-                }
-                body.Append(line);
-                continue;
-            }
-
-            var heading = fenceCharacter == '\0' ? HeadingRegex().Match(content) : Match.Empty;
             if (heading.Success)
             {
                 string title = heading.Groups[2].Value.Trim();
@@ -146,6 +105,45 @@ public sealed partial class MarkdownParserService
         return result.ToString();
     }
 
+    public string FormatForSave(DocumentModel document)
+    {
+        var lines = HeadingLines(Serialize(document)).ToList();
+        var result = new StringBuilder();
+        bool previousLineIsBlank = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var (line, heading) = lines[i];
+            if (!heading.Success)
+            {
+                result.Append(line);
+                previousLineIsBlank = string.IsNullOrWhiteSpace(line);
+                continue;
+            }
+
+            string newline = LineEnding(line, document.NewLine);
+            if (heading.Groups[1].Length > 1 && !previousLineIsBlank)
+                result.Append(i == 0 ? newline : LineEnding(lines[i - 1].Line, document.NewLine));
+            result.Append(line);
+            if (!line.EndsWith('\n') && !line.EndsWith('\r')) result.Append(newline);
+            if (i + 1 < lines.Count && string.IsNullOrWhiteSpace(lines[i + 1].Line))
+            {
+                string blank = lines[++i].Line;
+                result.Append(blank);
+                if (!blank.EndsWith('\n') && !blank.EndsWith('\r')) result.Append(newline);
+                while (i + 1 < lines.Count && string.IsNullOrWhiteSpace(lines[i + 1].Line)) i++;
+            }
+            else result.Append(newline);
+            previousLineIsBlank = true;
+        }
+        return result.ToString();
+    }
+
+    private static string LineEnding(string line, string fallback) =>
+        line.EndsWith("\r\n", StringComparison.Ordinal) ? "\r\n"
+        : line.EndsWith('\n') ? "\n"
+        : line.EndsWith('\r') ? "\r"
+        : fallback;
+
     private static void AppendHeader(StringBuilder result, string header, string newline)
     {
         if (result.Length > 0 && result[^1] is not '\n' and not '\r')
@@ -173,7 +171,10 @@ public sealed partial class MarkdownParserService
         if (start < text.Length) yield return text[start..];
     }
 
-    private static bool ContainsH1(string text)
+    private static bool ContainsH1(string text) =>
+        HeadingLines(text).Any(line => line.Heading.Success && line.Heading.Groups[1].Length == 1);
+
+    private static IEnumerable<(string Line, Match Heading)> HeadingLines(string text)
     {
         char fenceCharacter = '\0';
         int fenceLength = 0;
@@ -186,11 +187,16 @@ public sealed partial class MarkdownParserService
             {
                 frontMatter = content == "---";
                 firstLine = false;
-                if (frontMatter) continue;
+                if (frontMatter)
+                {
+                    yield return (line, Match.Empty);
+                    continue;
+                }
             }
             if (frontMatter)
             {
                 if (content is "---" or "...") frontMatter = false;
+                yield return (line, Match.Empty);
                 continue;
             }
             var fence = FenceRegex().Match(content);
@@ -208,12 +214,12 @@ public sealed partial class MarkdownParserService
                 {
                     fenceCharacter = '\0';
                 }
+                yield return (line, Match.Empty);
                 continue;
             }
             var heading = fenceCharacter == '\0' ? HeadingRegex().Match(content) : Match.Empty;
-            if (heading.Success && heading.Groups[1].Length == 1) return true;
+            yield return (line, heading);
         }
-        return false;
     }
 
     [GeneratedRegex(@"^ {0,3}(`{3,}|~{3,})(.*)$")]
