@@ -16,6 +16,7 @@
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
             <AppBarButton x:Name="SaveAsButton" Icon="Save" Click="SaveAs_Click" />
+            <AppBarButton x:Name="OpenInVSCodeButton" Icon="OpenWith" Click="OpenInVSCode_Click" />
         </CommandBar>
         <TabView x:Name="Tabs" Grid.Row="1" TabItemsSource="{x:Bind ViewModel.Tabs}"
                  SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}"

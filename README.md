@@ -25,6 +25,7 @@ dotnet build WorkStudio.csproj -c Release
 ## 操作
 
 - 「開く」で UTF-8 の Markdown を読み込みます。Ctrl+S で保存します。
+- 上部の「VS Codeで開く」ボタンで保存してから Visual Studio Code で開きます。
 - 起動時に、前回開いていた Markdown ファイルを自動で開きます。
 - タブの「＋」でカテゴリを追加できます。
 - 左下の「＋」で選択中のカテゴリにサブカテゴリを追加できます。

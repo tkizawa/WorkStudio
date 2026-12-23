@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.UI;
@@ -52,10 +53,13 @@ public sealed partial class MainWindow : Window
         OpenButton.Label = Strings.Get("Open");
         SaveButton.Label = Strings.Get("Save");
         SaveAsButton.Label = Strings.Get("SaveAs");
+        OpenInVSCodeButton.Label = Strings.Get("OpenInVSCode");
         PreambleButton.Content = Strings.Get("Preamble");
         IntroductionButton.Content = Strings.Get("Introduction");
         SectionsLabel.Text = Strings.Get("H3Sections");
         Editor.PlaceholderText = Strings.Get("EditorHint");
+        ToolTipService.SetToolTip(OpenInVSCodeButton, Strings.Get("OpenInVSCode"));
+        AutomationProperties.SetName(OpenInVSCodeButton, Strings.Get("OpenInVSCode"));
         ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH3"));
         ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH2"));
         ToolTipService.SetToolTip(RenameFileButton, Strings.Get("RenameH1"));
@@ -187,6 +191,31 @@ public sealed partial class MainWindow : Window
 
     private async void Save_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(false); });
     private async void SaveAs_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(true); });
+    private async void OpenInVSCode_Click(object sender, RoutedEventArgs e) =>
+        await RunFileOperationAsync(async () =>
+        {
+            if (!await SaveAsync(false)) return;
+            if (ViewModel.FilePath is not { } path)
+            {
+                await ShowErrorAsync(Strings.Get("VSCodeError"), Strings.Get("FileError"));
+                return;
+            }
+
+            try
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = "code",
+                    UseShellExecute = true
+                };
+                startInfo.ArgumentList.Add(path);
+                Process.Start(startInfo);
+            }
+            catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
+            {
+                await ShowErrorAsync(Strings.Get("VSCodeError"), ex.Message);
+            }
+        });
     private async void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
