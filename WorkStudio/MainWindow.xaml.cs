@@ -56,11 +56,11 @@ public sealed partial class MainWindow : Window
         IntroductionButton.Content = Strings.Get("Introduction");
         SectionsLabel.Text = Strings.Get("H3Sections");
         Editor.PlaceholderText = Strings.Get("EditorHint");
-        ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH2"));
+        ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH3"));
         ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH2"));
         ToolTipService.SetToolTip(RenameFileButton, Strings.Get("RenameH1"));
         ToolTipService.SetToolTip(RenameSubcategoryButton, Strings.Get("RenameH3"));
-        AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH2"));
+        AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH3"));
         AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH2"));
         AutomationProperties.SetName(RenameFileButton, Strings.Get("RenameH1"));
         AutomationProperties.SetName(RenameSubcategoryButton, Strings.Get("RenameH3"));
@@ -324,12 +324,17 @@ public sealed partial class MainWindow : Window
     }
     private async void AddH2_Click(object sender, RoutedEventArgs e)
     {
-        await AddH2Async();
+        await AddH3Async();
     }
     private async Task AddH2Async()
     {
         var title = await AskHeadingAsync(Strings.Get("AddH2"));
         if (title is not null) ViewModel.AddH2(title);
+    }
+    private async Task AddH3Async()
+    {
+        var title = await AskHeadingAsync(Strings.Get("AddH3"));
+        if (title is not null) ViewModel.AddH3(title);
     }
     private async void RenameH2_Click(object sender, RoutedEventArgs e)
     {

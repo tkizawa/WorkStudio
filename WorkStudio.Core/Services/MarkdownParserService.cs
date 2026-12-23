@@ -135,6 +135,34 @@ public sealed partial class MarkdownParserService
             else result.Append(newline);
             previousLineIsBlank = true;
         }
+
+        if (result.Length > 0)
+        {
+            int trailingNewlines = 0;
+            for (int i = result.Length - 1; i >= 0; i--)
+            {
+                if (result[i] == '\n')
+                {
+                    trailingNewlines++;
+                    if (i > 0 && result[i - 1] == '\r') i--;
+                }
+                else if (result[i] == '\r')
+                {
+                    trailingNewlines++;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            while (trailingNewlines < 2)
+            {
+                result.Append(document.NewLine);
+                trailingNewlines++;
+            }
+        }
+
         return result.ToString();
     }
 

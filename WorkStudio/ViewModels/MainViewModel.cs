@@ -177,6 +177,16 @@ public sealed class MainViewModel : ObservableObject
         NotifyDirty();
     }
 
+    public void AddH3(string title)
+    {
+        if (SelectedH2 is not { } section) return;
+        var subcategory = new H3Section { Title = title, Header = $"### {title}{document.NewLine}" };
+        section.Sections.Add(subcategory);
+        H3Sections.Add(subcategory);
+        SelectedH3 = subcategory;
+        NotifyDirty();
+    }
+
     public void DeleteH2()
     {
         if (SelectedH2 is not { } section) return;

@@ -23,6 +23,7 @@ internal static class Strings
         ["RenameH1"] = ("タイトルの名前を変更", "Rename title"),
         ["DeleteH1"] = ("タイトルを削除", "Delete title"),
         ["AddH2"] = ("カテゴリを追加", "Add category"),
+        ["AddH3"] = ("サブカテゴリを追加", "Add subcategory"),
         ["DeleteH2"] = ("カテゴリを削除", "Delete category"),
         ["Heading"] = ("見出し", "Heading"),
         ["Confirm"] = ("確定", "OK"),

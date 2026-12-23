@@ -29,25 +29,37 @@ foreach (string text in new[] { "", "# A", "# A\n## B", "plain", "```\n# no\n```
 
 foreach (var (input, expected) in new[]
 {
-    ("# A\n## B\n### C\nbody", "# A\n\n## B\n\n### C\n\nbody"),
-    ("# A\n\n\nbody\n#### D\nbody", "# A\n\nbody\n#### D\nbody"),
-    ("# A\r\nbody\r## B\rtext", "# A\r\n\r\nbody\r\r## B\r\rtext"),
-    ("text\n## B\nbody\n### C\nend", "text\n\n## B\n\nbody\n\n### C\n\nend"),
-    ("text\r## B\nbody", "text\r\r## B\n\nbody"),
-    ("text\n## B\rbody", "text\n\n## B\r\rbody"),
-    ("text\n \n\n## B\nbody", "text\n \n\n## B\n\nbody"),
-    ("## B\nbody", "\n## B\n\nbody"),
-    ("text\n#### D\nbody", "text\n#### D\nbody"),
+    ("# A\n## B\n### C\nbody", "# A\n\n## B\n\n### C\n\nbody\n\n"),
+    ("# A\n\n\nbody\n#### D\nbody", "# A\n\nbody\n#### D\nbody\n\n"),
+    ("# A\r\nbody\r## B\rtext", "# A\r\n\r\nbody\r\r## B\r\rtext\r\n\r\n"),
+    ("text\n## B\nbody\n### C\nend", "text\n\n## B\n\nbody\n\n### C\n\nend\n\n"),
+    ("text\r## B\nbody", "text\r\r## B\n\nbody\n\n"),
+    ("text\n## B\rbody", "text\n\n## B\r\rbody\n\n"),
+    ("text\n \n\n## B\nbody", "text\n \n\n## B\n\nbody\n\n"),
+    ("## B\nbody", "\n## B\n\nbody\n\n"),
+    ("text\n#### D\nbody", "text\n#### D\nbody\n\n"),
     ("```\n## code\n### code\n```\n## heading\n", "```\n## code\n### code\n```\n\n## heading\n\n"),
     ("# A", $"# A{Environment.NewLine}{Environment.NewLine}"),
     ("# A\n", "# A\n\n"),
-    ("---\n# yaml\n---\n# title\n```\n## code\n```\n", "---\n# yaml\n---\n# title\n\n```\n## code\n```\n"),
-    ("~~~\n# code\n~~~\n# A\n \n\nbody", "~~~\n# code\n~~~\n# A\n \nbody")
+    ("---\n# yaml\n---\n# title\n```\n## code\n```\n", "---\n# yaml\n---\n# title\n\n```\n## code\n```\n\n"),
+    ("~~~\n# code\n~~~\n# A\n \n\nbody", "~~~\n# code\n~~~\n# A\n \nbody\n\n")
 })
 {
     string formatted = parser.FormatForSave(parser.Parse(input));
     Check(formatted == expected, $"heading spacing: {input}");
     Check(parser.FormatForSave(parser.Parse(formatted)) == formatted, "heading spacing is idempotent");
+}
+
+foreach (var (input, expected) in new[]
+{
+    ("plain", $"plain{Environment.NewLine}{Environment.NewLine}"),
+    ("plain\n", "plain\n\n"),
+    ("plain\n\n", "plain\n\n"),
+    ("", "")
+})
+{
+    Check(parser.FormatForSave(parser.Parse(input)) == expected,
+          $"saved documents end with a blank line: {input}");
 }
 
 var compactHeadings = parser.Parse("#タイトル\n本文\n##タブ1\n内容\n## タブ2\n内容2");
@@ -112,6 +124,10 @@ vm.EditorText = "new preamble";
 Check(document.Preamble == "new preamble", "preamble editing");
 vm.AddH2("Child");
 Check(parser.Serialize(document).Contains("## Child\r\n"), "adding sections");
+vm.AddH3("Child subcategory");
+Check(document.Sections[^1].Sections.Count == 1 &&
+      document.Sections[^1].Sections[0].Title == "Child subcategory",
+      "adding subcategories");
 vm.DeleteH2();
 Check(document.Sections.Count == 2, "deleting sections");
 

@@ -37,9 +37,9 @@
                         <FontIcon Glyph="&#xE70F;" />
                     </Button>
                 </Grid>
-                <Button x:Name="PreambleButton" Grid.Row="1" HorizontalAlignment="Stretch" Click="Preamble_Click" />
-                <Button x:Name="IntroductionButton" Grid.Row="2" HorizontalAlignment="Stretch"
+                <Button x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
                         IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
+                <Button x:Name="PreambleButton" Grid.Row="2" HorizontalAlignment="Stretch" Click="Preamble_Click" />
                 <TextBlock x:Name="SectionsLabel" Grid.Row="3" FontWeight="SemiBold" Margin="4,8,0,0" />
                 <ListView Grid.Row="4"
                           ItemsSource="{x:Bind ViewModel.H3Sections}"
@@ -51,14 +51,23 @@
                     </ListView.ItemTemplate>
                 </ListView>
                 <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="AddSectionButton" Click="AddH2_Click">
-                        <FontIcon Glyph="&#xE710;" />
+                    <Button x:Name="AddSectionButton" Click="AddH2_Click"
+                            IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
+                        <Grid Width="20" Height="20">
+                            <FontIcon Glyph="&#xE8FD;" />
+                            <FontIcon Glyph="&#xE710;" FontSize="9"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                        </Grid>
                     </Button>
                     <Button x:Name="RenameTabButton" Click="RenameH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
                         <FontIcon Glyph="&#xE70F;" />
                     </Button>
                     <Button x:Name="RenameSubcategoryButton" Click="RenameH3_Click" IsEnabled="{x:Bind ViewModel.HasH3, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE70F;" />
+                        <Grid Width="20" Height="20">
+                            <FontIcon Glyph="&#xE8FD;" />
+                            <FontIcon Glyph="&#xE70F;" FontSize="9"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                        </Grid>
                     </Button>
                 </StackPanel>
             </Grid>
