@@ -91,23 +91,42 @@ renameVm.PropertyChanged += (_, e) =>
 {
     if (e.PropertyName == nameof(MainViewModel.EditorLabel)) labelChanges++;
 };
-renameVm.RenameH2("Tab");
+var category = h3Document.Sections[0];
+var subcategory = category.Sections[0];
+renameVm.RenameH2(category, "Tab");
 Check(!renameVm.IsDirty, "renaming a category to the same name preserves the document");
-renameVm.RenameH2("Category");
+renameVm.RenameH2(category, "Category");
 Check(renameVm.IsDirty && renameVm.EditorLabel == "Category" && labelChanges > 0,
       "category rename updates the editor label");
-renameVm.SelectedH3 = h3Document.Sections[0].Sections[0];
+renameVm.SelectedH3 = subcategory;
 labelChanges = 0;
-renameVm.RenameH3("Subcategory");
-Check(renameVm.EditorLabel == "Subcategory" && labelChanges > 0 &&
+renameVm.RenameH3(subcategory, "Subcategory");
+Check(renameVm.EditorLabel == "Category › Subcategory" && labelChanges > 0 &&
       parser.Serialize(h3Document) == "# Title\n## Category\nH2 intro\n### Subcategory\nH3 body\n## Tab2\nText",
       "subcategory rename updates the label and preserves document content");
+var otherCategory = h3Document.Sections[1];
+renameVm.RenameH2(otherCategory, "Other category");
+Check(otherCategory.Title == "Other category" && renameVm.SelectedH2 == category &&
+      renameVm.EditorLabel == "Category › Subcategory", "rename targets the clicked category without switching editors");
+renameVm.SelectedH3 = null;
+Check(renameVm.EditorLabel == "Category", "deselecting a subcategory returns to the category body");
+renameVm.SelectedH3 = subcategory;
 renameVm.SelectedH2 = null;
 Check(!renameVm.HasH3, "deselecting the category clears the subcategory selection");
 renameVm.SelectedH2 = h3Document.Sections[0];
 renameVm.SelectedH3 = h3Document.Sections[0].Sections[0];
 renameVm.Load(parser.Parse("# Other\n"), null);
-Check(!renameVm.HasH3, "loading a document without categories clears the subcategory selection");
+Check(!renameVm.HasH3 && renameVm.ShowSubcategoryHint && renameVm.IsEditingIntroduction,
+      "loading a document without categories clears the sidebar and highlights the title body");
+var selectCategoryHint = renameVm.SubcategoryHint;
+renameVm.AddH2("Category");
+Check(renameVm.ShowSubcategoryHint && renameVm.SubcategoryHint != selectCategoryHint &&
+      !renameVm.IsEditingIntroduction, "empty sidebar distinguishes no selection from an empty category");
+renameVm.AddH3("Subcategory");
+Check(!renameVm.ShowSubcategoryHint, "adding a subcategory hides the empty sidebar hint");
+renameVm.ShowPreamble();
+Check(renameVm.IsEditingPreamble && renameVm.SubcategoryHint == selectCategoryHint,
+      "selecting the preamble highlights its button and clears the category selection");
 
 var vm = new MainViewModel();
 vm.Load(document, null);

@@ -2,7 +2,8 @@
     x:Class="WorkStudio.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:WorkStudio.Core.Models">
+    xmlns:models="using:WorkStudio.Core.Models"
+    xmlns:local="using:WorkStudio">
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
@@ -23,7 +24,27 @@
                  IsAddTabButtonVisible="True" AddTabButtonClick="AddH2_TabClick">
             <TabView.TabItemTemplate>
                 <DataTemplate x:DataType="models:H2Section">
-                    <TabViewItem Header="{x:Bind Title, Mode=OneWay}" IsClosable="False" />
+                    <TabViewItem AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                                 IsClosable="False">
+                        <TabViewItem.Header>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="1" Padding="4,0"
+                                        AutomationProperties.Name="{x:Bind local:Strings.Get('CategoryActions')}"
+                                        ToolTipService.ToolTip="{x:Bind local:Strings.Get('CategoryActions')}"
+                                        Tag="{x:Bind}" Click="CategoryActions_Click">
+                                    <SymbolIcon Symbol="More" />
+                                </Button>
+                            </Grid>
+                        </TabViewItem.Header>
+                        <TabViewItem.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="{x:Bind local:Strings.Get('RenameH2')}"
+                                                Tag="{x:Bind}" Click="RenameH2_Click" />
+                            </MenuFlyout>
+                        </TabViewItem.ContextFlyout>
+                    </TabViewItem>
                 </DataTemplate>
             </TabView.TabItemTemplate>
         </TabView>
@@ -38,42 +59,57 @@
                         <FontIcon Glyph="&#xE70F;" />
                     </Button>
                 </Grid>
-                <Button x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
-                        IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
-                <Button x:Name="PreambleButton" Grid.Row="2" HorizontalAlignment="Stretch" Click="Preamble_Click" />
+                <ToggleButton x:Name="IntroductionButton" Grid.Row="1" HorizontalAlignment="Stretch"
+                              IsChecked="{x:Bind ViewModel.IsEditingIntroduction, Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}" Click="Introduction_Click" />
+                <ToggleButton x:Name="PreambleButton" Grid.Row="2" HorizontalAlignment="Stretch"
+                              IsChecked="{x:Bind ViewModel.IsEditingPreamble, Mode=OneWay}" Click="Preamble_Click" />
                 <TextBlock x:Name="SectionsLabel" Grid.Row="3" FontWeight="SemiBold" Margin="4,8,0,0" />
                 <ListView Grid.Row="4"
                           ItemsSource="{x:Bind ViewModel.H3Sections}"
                           SelectedItem="{x:Bind ViewModel.SelectedH3, Mode=TwoWay}">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:H3Section">
-                            <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="1" AutomationProperties.Name="{x:Bind local:Strings.Get('SubcategoryActions')}"
+                                        ToolTipService.ToolTip="{x:Bind local:Strings.Get('SubcategoryActions')}">
+                                    <SymbolIcon Symbol="More" />
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="{x:Bind local:Strings.Get('RenameH3')}"
+                                                            Tag="{x:Bind}" Click="RenameH3_Click" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="AddSectionButton" Click="AddH2_Click"
-                            IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
-                        <Grid Width="20" Height="20">
-                            <FontIcon Glyph="&#xE8FD;" />
-                            <FontIcon Glyph="&#xE710;" FontSize="9"
-                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="RenameTabButton" Click="RenameH2_Click" IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE70F;" />
-                    </Button>
-                    <Button x:Name="RenameSubcategoryButton" Click="RenameH3_Click" IsEnabled="{x:Bind ViewModel.HasH3, Mode=OneWay}">
-                        <Grid Width="20" Height="20">
-                            <FontIcon Glyph="&#xE8FD;" />
-                            <FontIcon Glyph="&#xE70F;" FontSize="9"
-                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
+                <TextBlock Grid.Row="4" Margin="4,8,4,0"
+                           Visibility="{x:Bind ViewModel.ShowSubcategoryHint, Mode=OneWay}"
+                           Text="{x:Bind ViewModel.SubcategoryHint, Mode=OneWay}" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" />
+                <Button x:Name="AddSubcategoryButton" Grid.Row="5" Click="AddH3_Click"
+                        IsEnabled="{x:Bind ViewModel.HasH2, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Add" />
+                        <TextBlock x:Name="AddSubcategoryLabel" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </Grid>
             <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
-                <TextBlock Text="{x:Bind ViewModel.EditorLabel, Mode=OneWay}" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{x:Bind ViewModel.EditorLabel, Mode=OneWay}" FontWeight="SemiBold"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <ToggleButton x:Name="WrapButton" Grid.Column="1" Click="Wrap_Click" />
+                </Grid>
                 <TextBox x:Name="Editor" Grid.Row="1" Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Cascadia Mono, Consolas"
                          VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"

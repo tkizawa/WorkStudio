@@ -37,13 +37,17 @@ public sealed class MainViewModel : ObservableObject
     public bool HasH1 => !string.IsNullOrEmpty(document.Title);
     public bool HasH2 => SelectedH2 is not null;
     public bool HasH3 => SelectedH3 is not null;
+    public bool IsEditingPreamble => editorPart == EditorPart.Preamble;
+    public bool IsEditingIntroduction => editorPart == EditorPart.Introduction;
+    public bool ShowSubcategoryHint => H3Sections.Count == 0;
+    public string SubcategoryHint => Strings.Get(HasH2 ? "NoSubcategories" : "SelectCategory");
     public string WindowTitle => $"{(IsDirty ? "* " : "")}{(document.Title.Length > 0 ? document.Title : filePath is null ? Strings.Get("Untitled") : Path.GetFileName(filePath))} - WorkStudio";
     public string EditorLabel => editorPart switch
     {
         EditorPart.Preamble => Strings.Get("Preamble"),
         EditorPart.Introduction => Strings.Get("Introduction"),
         EditorPart.Section => SelectedH2?.Title ?? "",
-        _ => SelectedH3?.Title ?? ""
+        _ => $"{SelectedH2?.Title} › {SelectedH3?.Title}"
     };
 
     public H2Section? SelectedH2
@@ -52,15 +56,17 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (!SetProperty(ref selectedH2, value)) return;
-            H3Sections.Clear();
+            editorPart = value is not null ? EditorPart.Section
+                : HasH1 ? EditorPart.Introduction : EditorPart.Preamble;
             SelectedH3 = null;
+            H3Sections.Clear();
             if (value is not null)
             {
                 foreach (var h3 in value.Sections) H3Sections.Add(h3);
-                editorPart = EditorPart.Section;
             }
             NotifyEditor();
             OnPropertyChanged(nameof(HasH2));
+            NotifySubcategoryHint();
         }
     }
 
@@ -71,6 +77,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!SetProperty(ref selectedH3, value)) return;
             if (value is not null) editorPart = EditorPart.H3Section;
+            else if (editorPart == EditorPart.H3Section) editorPart = EditorPart.Section;
             NotifyEditor();
             OnPropertyChanged(nameof(HasH3));
         }
@@ -122,6 +129,7 @@ public sealed class MainViewModel : ObservableObject
     {
         SelectedH3 = null;
         selectedH2 = null;
+        H3Sections.Clear();
         document = value;
         filePath = path;
         savedText = parser.Serialize(value);
@@ -135,6 +143,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasH1));
         OnPropertyChanged(nameof(HasH2));
         NotifyEditor();
+        NotifySubcategoryHint();
         NotifyDirty();
     }
 
@@ -184,6 +193,7 @@ public sealed class MainViewModel : ObservableObject
         section.Sections.Add(subcategory);
         H3Sections.Add(subcategory);
         SelectedH3 = subcategory;
+        NotifySubcategoryHint();
         NotifyDirty();
     }
 
@@ -198,25 +208,36 @@ public sealed class MainViewModel : ObservableObject
         NotifyDirty();
     }
 
-    public void RenameH2(string title)
+    public void RenameH2(H2Section section, string title)
     {
-        if (SelectedH2 is null || SelectedH2.Title == title) return;
-        SelectedH2.Title = title;
-        SelectedH2.Header = $"## {title}{document.NewLine}";
+        if (section.Title == title) return;
+        section.Title = title;
+        section.Header = $"## {title}{document.NewLine}";
         OnPropertyChanged(nameof(EditorLabel));
         NotifyDirty();
     }
 
-    public void RenameH3(string title)
+    public void RenameH3(H3Section section, string title)
     {
-        if (SelectedH3 is null || SelectedH3.Title == title) return;
-        SelectedH3.Title = title;
-        SelectedH3.Header = $"### {title}{document.NewLine}";
+        if (section.Title == title) return;
+        section.Title = title;
+        section.Header = $"### {title}{document.NewLine}";
         OnPropertyChanged(nameof(EditorLabel));
         NotifyDirty();
     }
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-    private void NotifyEditor() { OnPropertyChanged(nameof(EditorText)); OnPropertyChanged(nameof(EditorLabel)); }
+    private void NotifyEditor()
+    {
+        OnPropertyChanged(nameof(EditorText));
+        OnPropertyChanged(nameof(EditorLabel));
+        OnPropertyChanged(nameof(IsEditingPreamble));
+        OnPropertyChanged(nameof(IsEditingIntroduction));
+    }
+    private void NotifySubcategoryHint()
+    {
+        OnPropertyChanged(nameof(SubcategoryHint));
+        OnPropertyChanged(nameof(ShowSubcategoryHint));
+    }
     private void NotifyDirty() { OnPropertyChanged(nameof(IsDirty)); OnPropertyChanged(nameof(WindowTitle)); }
 }

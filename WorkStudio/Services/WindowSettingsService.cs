@@ -14,29 +14,23 @@ internal sealed class WindowSettingsService
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    public RectInt32? Load()
+    public (RectInt32 Bounds, string? LastOpenedPath, bool WrapText)? Load()
     {
         if (!File.Exists(path)) return null;
         var settings = JsonSerializer.Deserialize<WindowSettings>(File.ReadAllText(path), Options)
             ?? throw new InvalidDataException("Invalid window settings.");
         if (settings.Width < 400 || settings.Height < 300) throw new InvalidDataException("Invalid window size.");
-        return new RectInt32(settings.X, settings.Y, settings.Width, settings.Height);
+        return (new RectInt32(settings.X, settings.Y, settings.Width, settings.Height),
+            settings.LastOpenedPath, settings.WrapText);
     }
 
-    public string? LoadLastOpenedPath()
-    {
-        if (!File.Exists(path)) return null;
-        var settings = JsonSerializer.Deserialize<WindowSettings>(File.ReadAllText(path), Options)
-            ?? throw new InvalidDataException("Invalid window settings.");
-        return settings.LastOpenedPath;
-    }
-
-    public void Save(RectInt32 bounds, string? lastOpenedPath)
+    public void Save(RectInt32 bounds, string? lastOpenedPath, bool wrapText)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(
-            new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, lastOpenedPath), Options));
+            new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, lastOpenedPath, wrapText), Options));
     }
 
-    private sealed record WindowSettings(int X, int Y, int Width, int Height, string? LastOpenedPath = null);
+    private sealed record WindowSettings(int X, int Y, int Width, int Height, string? LastOpenedPath = null,
+        bool WrapText = false);
 }

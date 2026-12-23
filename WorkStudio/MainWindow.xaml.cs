@@ -58,26 +58,25 @@ public sealed partial class MainWindow : Window
         IntroductionButton.Content = Strings.Get("Introduction");
         SectionsLabel.Text = Strings.Get("H3Sections");
         Editor.PlaceholderText = Strings.Get("EditorHint");
+        AddSubcategoryLabel.Text = Strings.Get("AddH3");
+        AutomationProperties.SetName(AddSubcategoryButton, AddSubcategoryLabel.Text);
+        WrapButton.Content = Strings.Get("WrapText");
         ToolTipService.SetToolTip(OpenInVSCodeButton, Strings.Get("OpenInVSCode"));
         AutomationProperties.SetName(OpenInVSCodeButton, Strings.Get("OpenInVSCode"));
-        ToolTipService.SetToolTip(AddSectionButton, Strings.Get("AddH3"));
-        ToolTipService.SetToolTip(RenameTabButton, Strings.Get("RenameH2"));
         ToolTipService.SetToolTip(RenameFileButton, Strings.Get("RenameH1"));
-        ToolTipService.SetToolTip(RenameSubcategoryButton, Strings.Get("RenameH3"));
-        AutomationProperties.SetName(AddSectionButton, Strings.Get("AddH3"));
-        AutomationProperties.SetName(RenameTabButton, Strings.Get("RenameH2"));
         AutomationProperties.SetName(RenameFileButton, Strings.Get("RenameH1"));
-        AutomationProperties.SetName(RenameSubcategoryButton, Strings.Get("RenameH3"));
     }
 
     private void RestoreBounds()
     {
         try
         {
-            var bounds = settings.Load();
-            startupFilePath = settings.LoadLastOpenedPath();
-            if (bounds is { } saved)
+            if (settings.Load() is { } savedSettings)
             {
+                var (saved, lastOpenedPath, wrapText) = savedSettings;
+                startupFilePath = lastOpenedPath;
+                WrapButton.IsChecked = wrapText;
+                ApplyWrapText(wrapText);
                 var area = DisplayArea.GetFromPoint(new PointInt32(saved.X, saved.Y), DisplayAreaFallback.Nearest).WorkArea;
                 if (saved.X + saved.Width < area.X + 100 || saved.Y + saved.Height < area.Y + 100 ||
                     saved.X > area.X + area.Width - 100 || saved.Y > area.Y + area.Height - 100)
@@ -97,7 +96,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            settings.Save(normalBounds, clearLastOpenedFile ? null : ViewModel.FilePath);
+            settings.Save(normalBounds, clearLastOpenedFile ? null : ViewModel.FilePath, WrapButton.IsChecked == true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -141,7 +140,7 @@ public sealed partial class MainWindow : Window
         try
         {
             if (!await ConfirmCloseAsync()) return;
-            try { settings.Save(normalBounds, ViewModel.FilePath); }
+            try { settings.Save(normalBounds, ViewModel.FilePath, WrapButton.IsChecked == true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 await ShowErrorAsync(Strings.Get("SettingsError"), ex.Message);
@@ -351,7 +350,7 @@ public sealed partial class MainWindow : Window
     {
         await AddH2Async();
     }
-    private async void AddH2_Click(object sender, RoutedEventArgs e)
+    private async void AddH3_Click(object sender, RoutedEventArgs e)
     {
         await AddH3Async();
     }
@@ -365,23 +364,53 @@ public sealed partial class MainWindow : Window
         var title = await AskHeadingAsync(Strings.Get("AddH3"));
         if (title is not null) ViewModel.AddH3(title);
     }
+    private void CategoryActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: H2Section section } button &&
+            Tabs.ContainerFromItem(section) is TabViewItem tab)
+            tab.ContextFlyout.ShowAt(button);
+    }
     private async void RenameH2_Click(object sender, RoutedEventArgs e)
     {
-        var title = await AskHeadingAsync(Strings.Get("RenameH2"), ViewModel.SelectedH2?.Title ?? "");
-        if (title is not null) ViewModel.RenameH2(title);
+        if (sender is not MenuFlyoutItem { Tag: H2Section section }) return;
+        var title = await AskHeadingAsync(Strings.Get("RenameH2"), section.Title);
+        if (title is not null) ViewModel.RenameH2(section, title);
     }
     private async void RenameH3_Click(object sender, RoutedEventArgs e)
     {
-        var title = await AskHeadingAsync(Strings.Get("RenameH3"), ViewModel.SelectedH3?.Title ?? "");
-        if (title is not null) ViewModel.RenameH3(title);
+        if (sender is not MenuFlyoutItem { Tag: H3Section section }) return;
+        var title = await AskHeadingAsync(Strings.Get("RenameH3"), section.Title);
+        if (title is not null) ViewModel.RenameH3(section, title);
     }
     private async void RenameH1_Click(object sender, RoutedEventArgs e)
     {
         var title = await AskHeadingAsync(Strings.Get("RenameH1"), ViewModel.Title);
         if (title is not null) ViewModel.RenameH1(title);
     }
-    private void Preamble_Click(object sender, RoutedEventArgs e) => ViewModel.ShowPreamble();
-    private void Introduction_Click(object sender, RoutedEventArgs e) => ViewModel.ShowIntroduction();
+    private void Preamble_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ShowPreamble();
+        PreambleButton.IsChecked = true;
+    }
+
+    private void Introduction_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ShowIntroduction();
+        IntroductionButton.IsChecked = true;
+    }
+
+    private void Wrap_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyWrapText(WrapButton.IsChecked == true);
+        SaveWindowSettings();
+    }
+
+    private void ApplyWrapText(bool wrapText)
+    {
+        Editor.TextWrapping = wrapText ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        ScrollViewer.SetHorizontalScrollBarVisibility(Editor,
+            wrapText ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+    }
     private void Editor_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != VirtualKey.Tab) return;
