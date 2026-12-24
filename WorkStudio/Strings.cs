@@ -9,6 +9,7 @@ internal static class Strings
         ["Untitled"] = ("無題", "Untitled"),
         ["New"] = ("新規作成", "New"),
         ["Open"] = ("開く", "Open"),
+        ["Refresh"] = ("更新", "Refresh"),
         ["Save"] = ("保存", "Save"),
         ["OverwriteSave"] = ("上書き保存", "Save"),
         ["SaveAs"] = ("名前を付けて保存", "Save as"),

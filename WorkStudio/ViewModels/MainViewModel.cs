@@ -89,8 +89,9 @@ public sealed class MainViewModel : ObservableObject
         {
             EditorPart.Preamble => document.Preamble,
             EditorPart.Introduction => document.Introduction,
-            EditorPart.Section => SelectedH2?.Introduction ?? "",
-            _ => SelectedH3?.Body ?? ""
+            EditorPart.Section => SelectedH2 is { } section ? GetSectionEditorText(section) : "",
+            EditorPart.H3Section => SelectedH3 is { } subcategory ? GetSubcategoryEditorText(subcategory) : "",
+            _ => ""
         };
         set
         {
@@ -101,8 +102,10 @@ public sealed class MainViewModel : ObservableObject
             {
                 case EditorPart.Preamble: document.Preamble = text; break;
                 case EditorPart.Introduction: document.Introduction = text; break;
-                case EditorPart.Section when SelectedH2 is not null: SelectedH2.Introduction = text; break;
-                case EditorPart.H3Section when SelectedH3 is not null: SelectedH3.Body = text; break;
+                case EditorPart.Section when SelectedH2 is { } section: UpdateSectionEditorText(section, text); break;
+                case EditorPart.H3Section when SelectedH3 is { } subcategory:
+                    UpdateSubcategoryEditorText(subcategory, text);
+                    break;
                 default: return;
             }
             NotifyDirty();
@@ -127,16 +130,46 @@ public sealed class MainViewModel : ObservableObject
 
     public void Load(DocumentModel value, string? path)
     {
+        filePath = path;
+        savedText = parser.Serialize(value);
+        ApplyDocument(value, value.Sections.FirstOrDefault());
+    }
+
+    public void RefreshCategories()
+    {
+        var refreshed = parser.Parse(parser.Serialize(document));
+        refreshed.HasUtf8Bom = document.HasUtf8Bom;
+        refreshed.NewLine = document.NewLine;
+
+        H2Section? category = null;
+        H3Section? subcategory = null;
+        if (SelectedH2 is { } previousCategory)
+        {
+            category = refreshed.Sections.FirstOrDefault(section => section.Header == previousCategory.Header);
+            if (category is not null && SelectedH3 is { } previousSubcategory)
+                subcategory = category.Sections.FirstOrDefault(section => section.Header == previousSubcategory.Header);
+            category ??= refreshed.Sections.FirstOrDefault();
+        }
+
+        ApplyDocument(refreshed, category, subcategory, IsEditingPreamble);
+    }
+
+    private void ApplyDocument(DocumentModel value, H2Section? category, H3Section? subcategory = null,
+        bool showPreamble = false)
+    {
         SelectedH3 = null;
         selectedH2 = null;
         H3Sections.Clear();
         document = value;
-        filePath = path;
-        savedText = parser.Serialize(value);
         Tabs.Clear();
         foreach (var section in value.Sections) Tabs.Add(section);
-        SelectedH2 = Tabs.FirstOrDefault();
-        if (SelectedH2 is null) ShowIntroduction();
+        if (category is not null)
+        {
+            SelectedH2 = category;
+            SelectedH3 = subcategory;
+        }
+        else if (showPreamble) ShowPreamble();
+        else ShowIntroduction();
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(H1Title));
         OnPropertyChanged(nameof(SelectedH2));
@@ -222,11 +255,76 @@ public sealed class MainViewModel : ObservableObject
         if (section.Title == title) return;
         section.Title = title;
         section.Header = $"### {title}{document.NewLine}";
+        if (editorPart == EditorPart.Section ||
+            editorPart == EditorPart.H3Section && SelectedH3 == section)
+            OnPropertyChanged(nameof(EditorText));
         OnPropertyChanged(nameof(EditorLabel));
         NotifyDirty();
     }
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+    private string GetSectionEditorText(H2Section section)
+    {
+        var result = new System.Text.StringBuilder(section.Introduction);
+        foreach (var subcategory in section.Sections)
+        {
+            if (result.Length > 0 && result[^1] is not '\n' and not '\r')
+                result.Append(document.NewLine);
+            result.Append(subcategory.Header);
+            if (subcategory.Body.Length > 0 && result.Length > 0 && result[^1] is not '\n' and not '\r')
+                result.Append(document.NewLine);
+            result.Append(subcategory.Body);
+        }
+        return result.ToString();
+    }
+    private string GetSubcategoryEditorText(H3Section subcategory)
+    {
+        var result = new System.Text.StringBuilder(subcategory.Header);
+        if (subcategory.Body.Length > 0 && result.Length > 0 && result[^1] is not '\n' and not '\r')
+            result.Append(document.NewLine);
+        result.Append(subcategory.Body);
+        return result.ToString();
+    }
+    private void UpdateSectionEditorText(H2Section section, string text)
+    {
+        var parsed = parser.ParseH2Content(text);
+        section.Introduction = parsed.Introduction;
+
+        int commonCount = Math.Min(section.Sections.Count, parsed.Sections.Count);
+        for (int i = 0; i < commonCount; i++)
+        {
+            section.Sections[i].Title = parsed.Sections[i].Title;
+            section.Sections[i].Header = parsed.Sections[i].Header;
+            section.Sections[i].Body = parsed.Sections[i].Body;
+        }
+
+        for (int i = section.Sections.Count - 1; i >= parsed.Sections.Count; i--)
+        {
+            section.Sections.RemoveAt(i);
+            H3Sections.RemoveAt(i);
+        }
+        for (int i = commonCount; i < parsed.Sections.Count; i++)
+        {
+            section.Sections.Add(parsed.Sections[i]);
+            H3Sections.Add(parsed.Sections[i]);
+        }
+        NotifySubcategoryHint();
+    }
+    private void UpdateSubcategoryEditorText(H3Section subcategory, string text)
+    {
+        var parsed = parser.ParseH3Content(text);
+        if (parsed.Header.Length > 0)
+        {
+            subcategory.Title = parsed.Title;
+            subcategory.Header = parsed.Header;
+            subcategory.Body = parsed.Body;
+            OnPropertyChanged(nameof(EditorLabel));
+        }
+        else
+        {
+            subcategory.Body = text;
+        }
+    }
     private void NotifyEditor()
     {
         OnPropertyChanged(nameof(EditorText));

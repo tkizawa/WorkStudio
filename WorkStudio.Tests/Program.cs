@@ -86,6 +86,31 @@ Check(h3Document.Sections[0].Sections.Count == 1 &&
 Check(parser.Serialize(h3Document) == "# Title\n## Tab\nH2 intro\n### Item\nH3 body\n## Tab2\nText",
       "H3 serialization");
 
+var combinedVm = new MainViewModel();
+combinedVm.Load(parser.Parse("# Title\n## Tab\nH2 intro\n### Item\nH3 body\n## Tab2\nText"), null);
+Check(combinedVm.EditorText == "H2 intro\n### Item\nH3 body\n",
+      "category editor includes its subcategory headings and bodies");
+int editorTextChanges = 0;
+combinedVm.PropertyChanged += (_, e) =>
+{
+    if (e.PropertyName == nameof(MainViewModel.EditorText)) editorTextChanges++;
+};
+combinedVm.RenameH3(combinedVm.SelectedH2!.Sections[0], "Renamed item");
+Check(editorTextChanges > 0 && combinedVm.EditorText.Contains("### Renamed item\n"),
+      "renaming a subcategory refreshes the combined category editor");
+combinedVm.EditorText = "Changed intro\n### Renamed item\nChanged body\n### Added item\nAdded body\n";
+var combinedSection = combinedVm.SelectedH2!;
+Check(combinedSection.Introduction == "Changed intro\n" &&
+      combinedSection.Sections.Count == 2 &&
+      combinedSection.Sections[0].Title == "Renamed item" &&
+      combinedSection.Sections[0].Body == "Changed body\n" &&
+      combinedVm.H3Sections.Count == 2,
+      "editing combined category content updates subcategories");
+combinedVm.EditorText = "Changed intro\n### Added item\nAdded body\n";
+Check(combinedSection.Sections.Count == 1 &&
+      combinedVm.H3Sections.Single().Title == "Added item",
+      "removing a subcategory from combined content updates the sidebar");
+
 var renameVm = new MainViewModel();
 renameVm.Load(h3Document, null);
 int labelChanges = 0;
@@ -106,10 +131,18 @@ renameVm.RenameH3(subcategory, "Subcategory");
 Check(renameVm.EditorLabel == "Category › Subcategory" && labelChanges > 0 &&
       parser.Serialize(h3Document) == "# Title\n## Category\nH2 intro\n### Subcategory\nH3 body\n## Tab2\nText",
       "subcategory rename updates the label and preserves document content");
+Check(renameVm.EditorText == "### Subcategory\nH3 body\n",
+      "selected subcategory editor includes its heading");
+renameVm.EditorText = "### Changed subcategory\nUpdated body\n#### Detail\n";
+Check(subcategory.Title == "Changed subcategory" &&
+      subcategory.Header == "### Changed subcategory\n" &&
+      subcategory.Body == "Updated body\n#### Detail\n" &&
+      renameVm.EditorLabel == "Category › Changed subcategory",
+      "editing a selected subcategory updates its heading and body");
 var otherCategory = h3Document.Sections[1];
 renameVm.RenameH2(otherCategory, "Other category");
 Check(otherCategory.Title == "Other category" && renameVm.SelectedH2 == category &&
-      renameVm.EditorLabel == "Category › Subcategory", "rename targets the clicked category without switching editors");
+      renameVm.EditorLabel == "Category › Changed subcategory", "rename targets the clicked category without switching editors");
 renameVm.SelectedH3 = null;
 Check(renameVm.EditorLabel == "Category", "deselecting a subcategory returns to the category body");
 renameVm.SelectedH3 = subcategory;
@@ -136,7 +169,9 @@ vm.EditorText = vm.EditorText.Replace("\r\n", "\n");
 Check(!vm.IsDirty && parser.Serialize(document) == sample, "normalized editor value does not rewrite");
 vm.SelectedH2 = document.Sections[1];
 vm.EditorText = "changed\n### heading";
-Check(vm.IsDirty && document.Sections[1].Introduction == "changed\r\n### heading", "editing and preferred newlines");
+Check(vm.IsDirty && document.Sections[1].Introduction == "changed\r\n" &&
+      document.Sections[1].Sections.Single().Title == "heading",
+      "editing combined category content and preferred newlines");
 vm.ShowIntroduction();
 vm.EditorText = "new introduction";
 Check(document.Introduction == "new introduction", "introduction editing");
@@ -175,6 +210,27 @@ titleVm.Load(parser.Parse("# Second\n"), "second.md");
 titleVm.Load(parser.Parse("No heading\n"), null);
 Check(displayedTitles.SequenceEqual(new[] { "First", "Second", "" }) && !titleVm.IsDirty,
       "loading documents updates and clears the displayed H1 without edits");
+
+var refreshVm = new MainViewModel();
+var refreshDocument = parser.Parse("# Title\r\n## First\r\n## Second\r\n### Selected\r\nOriginal body\r\n");
+refreshDocument.HasUtf8Bom = true;
+refreshVm.Load(refreshDocument, "refresh.md");
+refreshVm.SelectedH2 = refreshVm.Tabs[1];
+refreshVm.SelectedH3 = refreshVm.H3Sections[0];
+refreshVm.RefreshCategories();
+Check(!refreshVm.IsDirty && refreshVm.EditorLabel == "Second › Selected",
+      "refresh preserves a clean document and its selected subcategory");
+refreshVm.EditorText = "### Selected\nUpdated body\n### Added\nNew subcategory\n## Third\nNew category\n";
+string editedMarkdown = parser.Serialize(refreshVm.Document);
+refreshVm.RefreshCategories();
+Check(refreshVm.Tabs.Select(section => section.Title).SequenceEqual(new[] { "First", "Second", "Third" }) &&
+      refreshVm.H3Sections.Select(section => section.Title).SequenceEqual(new[] { "Selected", "Added" }) &&
+      refreshVm.EditorLabel == "Second › Selected" &&
+      refreshVm.EditorText == "### Selected\r\nUpdated body\r\n",
+      "refresh shows headings added in the editor without changing the selected subcategory");
+Check(refreshVm.IsDirty && refreshVm.FilePath == "refresh.md" && refreshVm.Document.HasUtf8Bom &&
+      refreshVm.Document.NewLine == "\r\n" && parser.Serialize(refreshVm.Document) == editedMarkdown,
+      "refresh preserves unsaved Markdown and file settings");
 
 var files = new FileService(parser);
 string directory = Path.Combine(Path.GetTempPath(), $"WorkStudio-tests-{Guid.NewGuid():N}");

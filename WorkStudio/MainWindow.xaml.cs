@@ -7,7 +7,10 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Text;
 using Windows.Graphics;
 using Windows.Storage.Pickers;
 using Windows.System;
@@ -51,6 +54,7 @@ public sealed partial class MainWindow : Window
         H1TitleEditor.Header = Strings.Get("H1");
         NewButton.Label = Strings.Get("New");
         OpenButton.Label = Strings.Get("Open");
+        RefreshButton.Label = Strings.Get("Refresh");
         SaveButton.Label = Strings.Get("Save");
         SaveAsButton.Label = Strings.Get("SaveAs");
         OpenInVSCodeButton.Label = Strings.Get("OpenInVSCode");
@@ -187,6 +191,35 @@ public sealed partial class MainWindow : Window
             await ShowErrorAsync(Strings.Get("FileError"), ex.Message);
         }
     });
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => ViewModel.RefreshCategories();
+
+    private void SubcategoryTitle_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBlock title) return;
+        for (var parent = VisualTreeHelper.GetParent(title); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is not ListViewItem item) continue;
+            title.SetBinding(TextBlock.FontWeightProperty, new Binding
+            {
+                Source = item,
+                Path = new PropertyPath(nameof(ListViewItem.IsSelected)),
+                Converter = SubcategoryTitleWeightConverter.Instance
+            });
+            break;
+        }
+    }
+
+    private sealed class SubcategoryTitleWeightConverter : IValueConverter
+    {
+        public static SubcategoryTitleWeightConverter Instance { get; } = new();
+
+        public object Convert(object value, Type targetType, object parameter, string language) =>
+            value is true ? FontWeights.Bold : FontWeights.Normal;
+
+        public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+            throw new NotSupportedException();
+    }
 
     private async void Save_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(false); });
     private async void SaveAs_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () => { await SaveAsync(true); });

@@ -8,9 +8,24 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
     <Grid x:Name="Root" RowDefinitions="Auto,*">
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <ResourceDictionary x:Key="Default">
+                        <SolidColorBrush x:Key="CategorySelectionBackground" Color="#005FB8" />
+                        <SolidColorBrush x:Key="CategorySelectionForeground" Color="White" />
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="HighContrast">
+                        <StaticResource x:Key="CategorySelectionBackground" ResourceKey="SystemColorHighlightColorBrush" />
+                        <StaticResource x:Key="CategorySelectionForeground" ResourceKey="SystemColorHighlightTextColorBrush" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
         <CommandBar DefaultLabelPosition="Right">
             <AppBarButton x:Name="NewButton" Icon="Page" Click="New_Click" />
             <AppBarButton x:Name="OpenButton" Icon="OpenFile" Click="Open_Click" />
+            <AppBarButton x:Name="RefreshButton" Icon="Refresh" Click="Refresh_Click" />
             <AppBarButton x:Name="SaveButton" Icon="Save" Click="Save_Click">
                 <AppBarButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
@@ -42,6 +57,12 @@
                 <ListView Grid.Row="4"
                           ItemsSource="{x:Bind ViewModel.H3Sections}"
                           SelectedItem="{x:Bind ViewModel.SelectedH3, Mode=TwoWay}">
+                    <ListView.Resources>
+                        <StaticResource x:Key="ListViewItemBackgroundSelected" ResourceKey="CategorySelectionBackground" />
+                        <StaticResource x:Key="ListViewItemBackgroundSelectedPointerOver" ResourceKey="CategorySelectionBackground" />
+                        <StaticResource x:Key="ListViewItemBackgroundSelectedPressed" ResourceKey="CategorySelectionBackground" />
+                        <StaticResource x:Key="ListViewItemForegroundSelected" ResourceKey="CategorySelectionForeground" />
+                    </ListView.Resources>
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -51,7 +72,7 @@
                         <DataTemplate x:DataType="models:H3Section">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
+                                           VerticalAlignment="Center" Loaded="SubcategoryTitle_Loaded" />
                                 <Button Grid.Column="1" AutomationProperties.Name="{x:Bind local:Strings.Get('SubcategoryActions')}"
                                         ToolTipService.ToolTip="{x:Bind local:Strings.Get('SubcategoryActions')}">
                                     <SymbolIcon Symbol="More" />
@@ -83,18 +104,33 @@
                          SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}"
                          IsAddTabButtonVisible="True" AddTabButtonClick="AddH2_TabClick">
                     <TabView.Resources>
+                        <StaticResource x:Key="TabViewItemHeaderBackgroundSelected" ResourceKey="CategorySelectionBackground" />
+                        <StaticResource x:Key="TabViewItemHeaderForegroundSelected" ResourceKey="CategorySelectionForeground" />
                         <StaticResource x:Key="TabViewBorderBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
                         <StaticResource x:Key="TabViewItemBorderBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
-                        <StaticResource x:Key="TabViewSelectedItemBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                        <StaticResource x:Key="TabViewSelectedItemBorderBrush" ResourceKey="CategorySelectionBackground" />
                         <Thickness x:Key="TabViewSelectedItemBorderThickness">1,2,1,0</Thickness>
                     </TabView.Resources>
                     <TabView.TabItemTemplate>
                         <DataTemplate x:DataType="models:H2Section">
-                            <TabViewItem AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                            <TabViewItem x:Name="CategoryTab" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
                                          IsClosable="False">
                                 <TabViewItem.Header>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center"
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup>
+                                                <VisualState>
+                                                    <VisualState.StateTriggers>
+                                                        <StateTrigger IsActive="{Binding IsSelected, ElementName=CategoryTab}" />
+                                                    </VisualState.StateTriggers>
+                                                    <VisualState.Setters>
+                                                        <Setter Target="CategoryTitle.FontWeight" Value="Bold" />
+                                                        <Setter Target="CategoryTitle.Foreground" Value="{ThemeResource CategorySelectionForeground}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <TextBlock x:Name="CategoryTitle" Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Button Grid.Column="1" Padding="4,0"
                                                 AutomationProperties.Name="{x:Bind local:Strings.Get('CategoryActions')}"

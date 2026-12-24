@@ -6,6 +6,57 @@ namespace WorkStudio.Core.Services;
 
 public sealed partial class MarkdownParserService
 {
+    public H2Section ParseH2Content(string content)
+    {
+        var section = new H2Section();
+        var body = new StringBuilder();
+        H3Section? h3 = null;
+
+        void Flush()
+        {
+            if (h3 is null) section.Introduction = body.ToString();
+            else h3.Body = body.ToString();
+            body = new StringBuilder();
+        }
+
+        foreach (var (line, heading, _) in HeadingLines(content))
+        {
+            if (!heading.Success || heading.Groups[1].Length != 3)
+            {
+                body.Append(line);
+                continue;
+            }
+
+            Flush();
+            h3 = new H3Section { Title = heading.Groups[2].Value.Trim(), Header = line };
+            section.Sections.Add(h3);
+        }
+        Flush();
+        return section;
+    }
+
+    public H3Section ParseH3Content(string content)
+    {
+        var section = new H3Section();
+        var body = new StringBuilder();
+        bool headerFound = false;
+
+        foreach (var (line, heading, _) in HeadingLines(content))
+        {
+            if (!headerFound && body.Length == 0 && heading.Success && heading.Groups[1].Length == 3)
+            {
+                section.Title = heading.Groups[2].Value.Trim();
+                section.Header = line;
+                headerFound = true;
+                continue;
+            }
+            body.Append(line);
+        }
+
+        section.Body = body.ToString();
+        return section;
+    }
+
     public DocumentModel Parse(string text)
     {
         var document = new DocumentModel
