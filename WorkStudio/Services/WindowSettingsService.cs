@@ -6,8 +6,10 @@ namespace WorkStudio.Services;
 
 internal sealed class WindowSettingsService
 {
-    private readonly string path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorkStudio", "settings.json");
+    private static readonly string LocalAppData =
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly string SettingsPath = Path.Combine(LocalAppData, Strings.AppName, "settings.json");
+    private static readonly string LegacySettingsPath = Path.Combine(LocalAppData, "WorkStudio", "settings.json");
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -16,8 +18,9 @@ internal sealed class WindowSettingsService
 
     public (RectInt32 Bounds, string? LastOpenedPath, bool WrapText)? Load()
     {
-        if (!File.Exists(path)) return null;
-        var settings = JsonSerializer.Deserialize<WindowSettings>(File.ReadAllText(path), Options)
+        var source = File.Exists(SettingsPath) ? SettingsPath : LegacySettingsPath;
+        if (!File.Exists(source)) return null;
+        var settings = JsonSerializer.Deserialize<WindowSettings>(File.ReadAllText(source), Options)
             ?? throw new InvalidDataException("Invalid window settings.");
         if (settings.Width < 400 || settings.Height < 300) throw new InvalidDataException("Invalid window size.");
         return (new RectInt32(settings.X, settings.Y, settings.Width, settings.Height),
@@ -26,8 +29,8 @@ internal sealed class WindowSettingsService
 
     public void Save(RectInt32 bounds, string? lastOpenedPath, bool wrapText)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, JsonSerializer.Serialize(
             new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, lastOpenedPath, wrapText), Options));
     }
 

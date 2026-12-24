@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
 {
     private enum CloseChoice { Cancel, Overwrite, SaveAs, Discard }
 
+    private static readonly Version? appVersion = typeof(MainWindow).Assembly.GetName().Version;
     private readonly FileService files = new(new MarkdownParserService());
     private readonly MarkdownParserService parser = new();
     private readonly WindowSettingsService settings = new();
@@ -41,7 +42,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         SetLabels();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
-        Title = ViewModel.WindowTitle;
+        UpdateWindowTitle();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "WorkStudio.ico"));
         RestoreBounds();
         AppWindow.Changed += AppWindow_Changed;
@@ -158,8 +159,10 @@ public sealed partial class MainWindow : Window
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.WindowTitle)) Title = ViewModel.WindowTitle;
+        if (e.PropertyName == nameof(MainViewModel.WindowTitle)) UpdateWindowTitle();
     }
+
+    private void UpdateWindowTitle() => Title = $"{ViewModel.WindowTitle} {appVersion}";
 
     private async void New_Click(object sender, RoutedEventArgs e) => await RunFileOperationAsync(async () =>
     {

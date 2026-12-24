@@ -114,7 +114,7 @@
                     <TabView.TabItemTemplate>
                         <DataTemplate x:DataType="models:H2Section">
                             <TabViewItem x:Name="CategoryTab" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                                         IsClosable="False">
+                                         IsClosable="False" HorizontalContentAlignment="Stretch">
                                 <TabViewItem.Header>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                         <VisualStateManager.VisualStateGroups>

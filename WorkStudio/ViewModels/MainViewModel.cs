@@ -41,7 +41,7 @@ public sealed class MainViewModel : ObservableObject
     public bool IsEditingIntroduction => editorPart == EditorPart.Introduction;
     public bool ShowSubcategoryHint => H3Sections.Count == 0;
     public string SubcategoryHint => Strings.Get(HasH2 ? "NoSubcategories" : "SelectCategory");
-    public string WindowTitle => $"{(IsDirty ? "* " : "")}{(document.Title.Length > 0 ? document.Title : filePath is null ? Strings.Get("Untitled") : Path.GetFileName(filePath))} - WorkStudio";
+    public string WindowTitle => $"{(IsDirty ? "* " : "")}{(document.Title.Length > 0 ? document.Title : filePath is null ? Strings.Get("Untitled") : Path.GetFileName(filePath))} - {Strings.AppName}";
     public string EditorLabel => editorPart switch
     {
         EditorPart.Preamble => Strings.Get("Preamble"),

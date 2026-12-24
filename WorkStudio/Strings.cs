@@ -4,6 +4,8 @@ namespace WorkStudio;
 
 internal static class Strings
 {
+    public const string AppName = "WoodStream WorkStudio";
+
     private static readonly Dictionary<string, (string Ja, string En)> Values = new()
     {
         ["Untitled"] = ("無題", "Untitled"),
