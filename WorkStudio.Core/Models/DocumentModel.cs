@@ -17,6 +17,7 @@ public sealed class H2Section : ObservableObject
 {
     private string title = "";
     public string Title { get => title; set => SetProperty(ref title, value); }
+    internal string Separator { get; set; } = "";
     public string Header { get; set; } = "";
     public string Introduction { get; set; } = "";
     public List<H3Section> Sections { get; } = [];

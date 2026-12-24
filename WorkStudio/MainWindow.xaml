@@ -7,7 +7,7 @@
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
-    <Grid x:Name="Root" RowDefinitions="Auto,Auto,*">
+    <Grid x:Name="Root" RowDefinitions="Auto,*">
         <CommandBar DefaultLabelPosition="Right">
             <AppBarButton x:Name="NewButton" Icon="Page" Click="New_Click" />
             <AppBarButton x:Name="OpenButton" Icon="OpenFile" Click="Open_Click" />
@@ -19,40 +19,14 @@
             <AppBarButton x:Name="SaveAsButton" Icon="Save" Click="SaveAs_Click" />
             <AppBarButton x:Name="OpenInVSCodeButton" Icon="OpenWith" Click="OpenInVSCode_Click" />
         </CommandBar>
-        <TabView x:Name="Tabs" Grid.Row="1" TabItemsSource="{x:Bind ViewModel.Tabs}"
-                 SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}"
-                 IsAddTabButtonVisible="True" AddTabButtonClick="AddH2_TabClick">
-            <TabView.TabItemTemplate>
-                <DataTemplate x:DataType="models:H2Section">
-                    <TabViewItem AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                                 IsClosable="False">
-                        <TabViewItem.Header>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                                <Button Grid.Column="1" Padding="4,0"
-                                        AutomationProperties.Name="{x:Bind local:Strings.Get('CategoryActions')}"
-                                        ToolTipService.ToolTip="{x:Bind local:Strings.Get('CategoryActions')}"
-                                        Tag="{x:Bind}" Click="CategoryActions_Click">
-                                    <SymbolIcon Symbol="More" />
-                                </Button>
-                            </Grid>
-                        </TabViewItem.Header>
-                        <TabViewItem.ContextFlyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem Text="{x:Bind local:Strings.Get('RenameH2')}"
-                                                Tag="{x:Bind}" Click="RenameH2_Click" />
-                            </MenuFlyout>
-                        </TabViewItem.ContextFlyout>
-                    </TabViewItem>
-                </DataTemplate>
-            </TabView.TabItemTemplate>
-        </TabView>
-        <Grid Grid.Row="2" ColumnDefinitions="240,*" ColumnSpacing="12" Padding="12,4,12,12">
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="8">
+        <Grid Grid.Row="1" ColumnDefinitions="240,*" ColumnSpacing="12" Padding="12,4,12,12"
+              BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="8" Padding="0,0,8,0"
+                  BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox x:Name="H1TitleEditor"
                              Text="{x:Bind ViewModel.H1Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
                              MaxLength="200" />
                     <Button x:Name="RenameFileButton" Grid.Column="1" VerticalAlignment="Bottom"
                             Click="RenameH1_Click" IsEnabled="{x:Bind ViewModel.HasH1, Mode=OneWay}">
@@ -104,17 +78,55 @@
                     </StackPanel>
                 </Button>
             </Grid>
-            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{x:Bind ViewModel.EditorLabel, Mode=OneWay}" FontWeight="SemiBold"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <ToggleButton x:Name="WrapButton" Grid.Column="1" Click="Wrap_Click" />
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="4">
+                <TabView x:Name="Tabs" TabItemsSource="{x:Bind ViewModel.Tabs}"
+                         SelectedItem="{x:Bind ViewModel.SelectedH2, Mode=TwoWay}"
+                         IsAddTabButtonVisible="True" AddTabButtonClick="AddH2_TabClick">
+                    <TabView.Resources>
+                        <StaticResource x:Key="TabViewBorderBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+                        <StaticResource x:Key="TabViewItemBorderBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+                        <StaticResource x:Key="TabViewSelectedItemBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                        <Thickness x:Key="TabViewSelectedItemBorderThickness">1,2,1,0</Thickness>
+                    </TabView.Resources>
+                    <TabView.TabItemTemplate>
+                        <DataTemplate x:DataType="models:H2Section">
+                            <TabViewItem AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                                         IsClosable="False">
+                                <TabViewItem.Header>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Button Grid.Column="1" Padding="4,0"
+                                                AutomationProperties.Name="{x:Bind local:Strings.Get('CategoryActions')}"
+                                                ToolTipService.ToolTip="{x:Bind local:Strings.Get('CategoryActions')}"
+                                                Tag="{x:Bind}" Click="CategoryActions_Click">
+                                            <SymbolIcon Symbol="More" />
+                                        </Button>
+                                    </Grid>
+                                </TabViewItem.Header>
+                                <TabViewItem.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="{x:Bind local:Strings.Get('RenameH2')}"
+                                                        Tag="{x:Bind}" Click="RenameH2_Click" />
+                                    </MenuFlyout>
+                                </TabViewItem.ContextFlyout>
+                            </TabViewItem>
+                        </DataTemplate>
+                    </TabView.TabItemTemplate>
+                </TabView>
+                <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{x:Bind ViewModel.EditorLabel, Mode=OneWay}" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <ToggleButton x:Name="WrapButton" Grid.Column="1" Click="Wrap_Click" />
+                    </Grid>
+                    <TextBox x:Name="Editor" Grid.Row="1" Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Cascadia Mono, Consolas"
+                             BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                             VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             KeyDown="Editor_KeyDown" />
                 </Grid>
-                <TextBox x:Name="Editor" Grid.Row="1" Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Cascadia Mono, Consolas"
-                         VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         KeyDown="Editor_KeyDown" />
             </Grid>
         </Grid>
     </Grid>

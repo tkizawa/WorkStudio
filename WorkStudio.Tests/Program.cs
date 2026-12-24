@@ -29,19 +29,21 @@ foreach (string text in new[] { "", "# A", "# A\n## B", "plain", "```\n# no\n```
 
 foreach (var (input, expected) in new[]
 {
-    ("# A\n## B\n### C\nbody", "# A\n\n## B\n\n### C\n\nbody\n\n"),
+    ("# A\n## B\n### C\nbody", "# A\n\n---\n\n## B\n\n### C\n\nbody\n\n"),
     ("# A\n\n\nbody\n#### D\nbody", "# A\n\nbody\n#### D\nbody\n\n"),
-    ("# A\r\nbody\r## B\rtext", "# A\r\n\r\nbody\r\r## B\r\rtext\r\n\r\n"),
-    ("text\n## B\nbody\n### C\nend", "text\n\n## B\n\nbody\n\n### C\n\nend\n\n"),
-    ("text\r## B\nbody", "text\r\r## B\n\nbody\n\n"),
-    ("text\n## B\rbody", "text\n\n## B\r\rbody\n\n"),
-    ("text\n \n\n## B\nbody", "text\n \n\n## B\n\nbody\n\n"),
-    ("## B\nbody", "\n## B\n\nbody\n\n"),
+    ("# A\r\nbody\r## B\rtext", "# A\r\n\r\nbody\r\r---\r\r## B\r\rtext\r\n\r\n"),
+    ("text\n## B\nbody\n### C\nend", "text\n\n---\n\n## B\n\nbody\n\n### C\n\nend\n\n"),
+    ("text\r## B\nbody", "text\r\r---\n\n## B\n\nbody\n\n"),
+    ("text\n## B\rbody", "text\n\n---\r\r## B\r\rbody\n\n"),
+    ("text\n \n\n## B\nbody", "text\n \n\n---\n\n## B\n\nbody\n\n"),
+    ("## B\nbody", "\n---\n\n## B\n\nbody\n\n"),
     ("text\n#### D\nbody", "text\n#### D\nbody\n\n"),
-    ("```\n## code\n### code\n```\n## heading\n", "```\n## code\n### code\n```\n\n## heading\n\n"),
+    ("```\n## code\n### code\n```\n## heading\n", "```\n## code\n### code\n```\n\n---\n\n## heading\n\n"),
     ("# A", $"# A{Environment.NewLine}{Environment.NewLine}"),
     ("# A\n", "# A\n\n"),
     ("---\n# yaml\n---\n# title\n```\n## code\n```\n", "---\n# yaml\n---\n# title\n\n```\n## code\n```\n\n"),
+    ("---\ntitle: note\n---\n## Category\nbody", "---\ntitle: note\n---\n\n---\n\n## Category\n\nbody\n\n"),
+    ("text\n\n---\n\n## Category\nbody", "text\n\n---\n\n## Category\n\nbody\n\n"),
     ("~~~\n# code\n~~~\n# A\n \n\nbody", "~~~\n# code\n~~~\n# A\n \nbody\n\n")
 })
 {
@@ -184,11 +186,26 @@ try
     await File.WriteAllBytesAsync(path, bytes);
     var loaded = await files.OpenAsync(path);
     await files.SaveAsync(path, loaded);
-    string expectedSaved = "---\r\ntitle: メモ\r\n---\n\n## before H1\n\n# First\r\n\r\nintro  \n\n## One\r\n\r\nbody\n" +
+    string expectedSaved = "---\r\ntitle: メモ\r\n---\n\n---\n\n## before H1\n\n# First\r\n\r\nintro  \n\n---\r\n\r\n## One\r\n\r\nbody\n" +
         "````csharp\n# not a heading\n```\n## still code\n````\n~~~\n# also code\n~~~\n" +
-        "\n### nested\n\n## Two\n\nlast\n# Second\r\n\r\n";
+        "\n### nested\n\n---\n\n## Two\n\nlast\n# Second\r\n\r\n";
     byte[] expectedBytes = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(expectedSaved)];
     Check((await File.ReadAllBytesAsync(path)).SequenceEqual(expectedBytes), "save formats headings and preserves UTF-8 BOM");
+
+    const string beforeAdding = "# 作業メモ\r\n\r\n---\r\n\r\n## B社対応\r\n\r\n### B社週次定例会\r\n\r\n" +
+        "本文内の区切り\r\n\r\n---\r\n\r\n打ち合わせ予定\r\n\r\n---\r\n\r\n## C社対応\r\n\r\n";
+    await File.WriteAllTextAsync(path, beforeAdding);
+    loaded = await files.OpenAsync(path);
+    Check(parser.Serialize(loaded) == beforeAdding, "category separators round trip with their original spacing");
+    var addSubcategoryVm = new MainViewModel();
+    addSubcategoryVm.Load(loaded, path);
+    addSubcategoryVm.AddH3("B社納品処理");
+    await files.SaveAsync(path, loaded);
+    string afterAdding = beforeAdding.Replace("打ち合わせ予定\r\n\r\n---",
+        "打ち合わせ予定\r\n\r\n### B社納品処理\r\n\r\n---", StringComparison.Ordinal);
+    Check(await File.ReadAllTextAsync(path) == afterAdding,
+        "adding an H3 keeps the separator with the next H2 and preserves dividers in the body");
+
     await File.WriteAllBytesAsync(path, [0xff]);
     try { await files.OpenAsync(path); throw new Exception("Invalid UTF-8 was accepted."); }
     catch (DecoderFallbackException) { }
